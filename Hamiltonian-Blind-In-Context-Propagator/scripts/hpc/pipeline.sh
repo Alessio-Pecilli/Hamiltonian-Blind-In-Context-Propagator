@@ -40,6 +40,16 @@
 #   O  n10_overfit_small / _wide: one fixed batch of 32 windows, 10000 steps (train.py --overfit), small and large model:
 #      relative error of single-qubit and pair terms on that batch (rel_n, rel_e in train.log). Not reaching low rel_e on
 #      one batch means the read-out of the correlators cannot represent them (capacity/structure), not an optimisation issue.
+#   L  n10_ls_roll: as W (correlators x4, roll out of 4 blocks of 16) plus the least-squares estimate of a generic 2-local
+#      Hamiltonian (all 3n fields and 9n(n-1)/2 couplings, ridge) computed from the context only, as an extra input of the
+#      generator, and z_0 also from the pair features (model.ls_prior, model.z0_pair). Tested from t=0 and with every
+#      context ending at step 128; the model of W is re-evaluated at step 128 for comparison.
+#   N  n10_overfit_ls: as O (one fixed batch, small model) with the least-squares input of L.
+#   J  n10_ls_pool4: as Z (groups of 4 trajectories of one Hamiltonian, mean generator) with the input of L, the estimate
+#      also from the stacked equations of the group; tested on 20 new Hamiltonians x 25 states with K = 1, 2, 4, 8.
+#   U / I  exact simulation from the context only (eval/exact_fit.py, no model): generic 2-local H by least squares,
+#      state fitted (hl_ls_state), H and state refined together (hl_ls_joint), free Hermitian 1024x1024 generator on the
+#      full state (free_h: uncompressed latent, no structure). 12 test trajectories; U from t=0, I every context ending at 128.
 # A fair-HL baseline (CPU) runs in the background next to A/B/C.
 set -o pipefail
 cd "$(dirname "$0")/../.."
@@ -53,11 +63,12 @@ rm -f "$STATE/failed_$TAG"
 RES=(model.residual=true)
 SMALL=(model.d=128 model.de=32 model.nh=4 model.L=3 model.m=32 model.K=32)
 WIDE=(model.d=256 model.de=64 model.nh=8 model.L=6 model.m=64 model.K=64)
+LSP=(model.ls_prior=true model.z0_pair=true)
 if [ "${SMOKE:-0}" = 1 ]; then
-  MAIL=""; STEPS_A=${STEPS_A:-20}; STEPS_B=${STEPS_B:-30}; STEPS_C=${STEPS_C:-10}; STEPS_D=${STEPS_D:-10}; STEPS_E=${STEPS_E:-10}; STEPS_F=${STEPS_F:-10}; STEPS_V=${STEPS_V:-10}; STEPS_S=${STEPS_S:-10}; STEPS_P=${STEPS_P:-10}; STEPS_M=${STEPS_M:-10}; STEPS_W=${STEPS_W:-10}; STEPS_Q=${STEPS_Q:-10}; STEPS_Y=${STEPS_Y:-10}; STEPS_Z=${STEPS_Z:-10}; STEPS_O=${STEPS_O:-10}
+  MAIL=""; STEPS_A=${STEPS_A:-20}; STEPS_B=${STEPS_B:-30}; STEPS_C=${STEPS_C:-10}; STEPS_D=${STEPS_D:-10}; STEPS_E=${STEPS_E:-10}; STEPS_F=${STEPS_F:-10}; STEPS_V=${STEPS_V:-10}; STEPS_S=${STEPS_S:-10}; STEPS_P=${STEPS_P:-10}; STEPS_M=${STEPS_M:-10}; STEPS_W=${STEPS_W:-10}; STEPS_Q=${STEPS_Q:-10}; STEPS_Y=${STEPS_Y:-10}; STEPS_Z=${STEPS_Z:-10}; STEPS_O=${STEPS_O:-10}; STEPS_L=${STEPS_L:-10}; STEPS_J=${STEPS_J:-10}
   CK=(train.ckpt_every=10 train.eval_every=1000000 train.batch_size=2 train.T_max=32 train.H=8); EV=(--max_traj 2 --batch_size 2); HL_N=1; HL_T="16"
 else
-  STEPS_A=${STEPS_A:-20000}; STEPS_B=${STEPS_B:-60000}; STEPS_C=${STEPS_C:-40000}; STEPS_D=${STEPS_D:-40000}; STEPS_E=${STEPS_E:-40000}; STEPS_F=${STEPS_F:-40000}; STEPS_V=${STEPS_V:-40000}; STEPS_S=${STEPS_S:-40000}; STEPS_P=${STEPS_P:-40000}; STEPS_M=${STEPS_M:-40000}; STEPS_W=${STEPS_W:-40000}; STEPS_Q=${STEPS_Q:-40000}; STEPS_Y=${STEPS_Y:-40000}; STEPS_Z=${STEPS_Z:-40000}; STEPS_O=${STEPS_O:-10000}
+  STEPS_A=${STEPS_A:-20000}; STEPS_B=${STEPS_B:-60000}; STEPS_C=${STEPS_C:-40000}; STEPS_D=${STEPS_D:-40000}; STEPS_E=${STEPS_E:-40000}; STEPS_F=${STEPS_F:-40000}; STEPS_V=${STEPS_V:-40000}; STEPS_S=${STEPS_S:-40000}; STEPS_P=${STEPS_P:-40000}; STEPS_M=${STEPS_M:-40000}; STEPS_W=${STEPS_W:-40000}; STEPS_Q=${STEPS_Q:-40000}; STEPS_Y=${STEPS_Y:-40000}; STEPS_Z=${STEPS_Z:-40000}; STEPS_O=${STEPS_O:-10000}; STEPS_L=${STEPS_L:-40000}; STEPS_J=${STEPS_J:-40000}
   CK=(); EV=(); HL_N=${HL_N:-20}; HL_T="16 32 64"
 fi
 
@@ -110,6 +121,15 @@ reeval() {  # reeval <run> <out> <test.h5> "<T list>" "<baselines>": eval only, 
   python -m eval.evaluate --ckpt "runs/$1/last.pt" --data "$3" --T $4 --horizon 64 --baselines $5 "${EV[@]}" "${EVX[@]}" --out "$res" 2>&1 | tee -a "runs/$1/eval_rel.log"
   [ "${PIPESTATUS[0]}" -eq 0 ] || { fail "$2 eval"; return 1; }
   notify "$2 finished"
+}
+
+bline() {  # bline <out> <test.h5> "<T list>" "<baselines>": baselines only, no model
+  local res=results/$1
+  if [ -f "$res/results.json" ]; then echo "[$1] already done, skip"; return 0; fi
+  echo "[$1] $(date) baselines $4"
+  python -m eval.evaluate --data "$2" --T $3 --horizon 64 --baselines $4 "${EVX[@]}" "${EV[@]}" --out "$res" 2>&1 | tee -a "logs/$1.log"
+  [ "${PIPESTATUS[0]}" -eq 0 ] || { fail "$1"; return 1; }
+  notify "$1 finished"
 }
 
 n10data() {
@@ -279,6 +299,42 @@ for s in $STAGES; do
           train.H=16 train.T_max=96 train.log_every=100 2>&1 | tee $d/train.log
         [ "${PIPESTATUS[0]}" -eq 0 ] || fail "overfit $v"
       done ;;
+    L)
+      n10data || { fail "n10 datasets"; continue; }
+      EVX=(--block 16)
+      stage n10_ls_roll hpc "$STEPS_L" datasets/n10/test.h5 "8 16 32 64 128" "persistence dmd dmd4" "${RES[@]}" "${SMALL[@]}"         train.H=16 train.rollout_blocks=4 train.T_max=96 "${LSP[@]}"
+      EVX=(--block 16 --start 128)
+      [ -f runs/n10_ls_roll/last.pt ] && reeval n10_ls_roll n10_ls_roll_start128 datasets/n10/test.h5 "8 16 32 64 128" "persistence dmd dmd4"
+      [ -f runs/n10_small_roll_we4/last.pt ] && reeval n10_small_roll_we4 n10_small_roll_we4_start128 datasets/n10/test.h5 "8 16 32 64 128" ""
+      EVX=() ;;
+    N)
+      n10data || { fail "n10 datasets"; continue; }
+      d=runs/n10_overfit_ls
+      if ! grep -q "overfit check" $d/train.log 2>/dev/null; then
+        mkdir -p $d
+        python train.py --preset hpc --overfit --set train.steps=$STEPS_O train.seed=0 train.out_dir=$d "${CK[@]}" "${RES[@]}" "${SMALL[@]}"           "${LSP[@]}" train.H=16 train.T_max=96 train.log_every=100 2>&1 | tee $d/train.log
+        [ "${PIPESTATUS[0]}" -eq 0 ] || fail "overfit ls"
+      fi ;;
+    J)
+      n10data || { fail "n10 datasets"; continue; }
+      [ -f datasets/n10grp/.ok ] || make_data groups datasets/n10grp "$W" || { fail "n10grp datasets"; continue; }
+      [ -f datasets/n10sets/.ok ] || make_data sets datasets/n10sets "$W" || { fail "n10sets datasets"; continue; }
+      EVX=(--block 16)
+      stage n10_ls_pool4 hpc "$STEPS_J" datasets/n10sets/test.h5 "8 16 32 64 128" "persistence dmd dmd4" "${RES[@]}" "${SMALL[@]}"         train.H=16 train.rollout_blocks=4 train.T_max=96 data.train=datasets/n10grp/train.h5 train.group=4 "${LSP[@]}"
+      if [ -f runs/n10_ls_pool4/last.pt ]; then
+        for k in 2 4 8; do EVX=(--block 16 --group $k); reeval n10_ls_pool4 n10_ls_pool4_k$k datasets/n10sets/test.h5 "8 16 32 64 128" ""; done
+      fi
+      EVX=() ;;
+    U)
+      n10data || { fail "n10 datasets"; continue; }
+      EVX=(--max_traj 12)
+      bline n10_exact datasets/n10/test.h5 "8 16 32 64 128" "hl_ls_state hl_ls_joint free_h"
+      EVX=() ;;
+    I)
+      n10data || { fail "n10 datasets"; continue; }
+      EVX=(--max_traj 12 --start 128)
+      bline n10_exact_start128 datasets/n10/test.h5 "8 16 32 64 128" "hl_ls_state hl_ls_joint free_h"
+      EVX=() ;;
     E)
       gen12 || { fail "n12 datasets"; continue; }
       stage n12_small hpc "$STEPS_E" datasets/n12/test.h5 "8 16 32 64 128" "persistence dmd dmd4" "${RES[@]}" "${SMALL[@]}"         data.train=datasets/n12/train.h5 data.val=datasets/n12/val.h5 data.test=datasets/n12/test.h5 ;;

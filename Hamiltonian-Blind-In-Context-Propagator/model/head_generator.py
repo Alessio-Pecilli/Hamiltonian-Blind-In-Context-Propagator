@@ -44,13 +44,14 @@ def symmetrize_edge_channels(x: torch.Tensor) -> torch.Tensor:
 class GeneratorHead(nn.Module):
     def __init__(self, d: int, de: int, m: int, K: int, basis_std: float = 0.02, use_S: bool = True,
                  pair_latent: int = 0, pauli_A: bool = False, pauli_weight: int = 2,
-                 readout: str = "linear"):
+                 readout: str = "linear", z0_pair: bool = False):
         super().__init__()
         if readout not in ("linear", "quadratic"):
             raise ValueError(readout)
         self.m, self.K, self.use_S, self.p, self.pauli_A = m, K, use_S, pair_latent, pauli_A
         self.quadratic = readout == "quadratic"
         self.w_z = nn.Linear(d, m)
+        self.w_ze = nn.Linear(de, m) if z0_pair else None  # z_0 also from the pair features (mean over j of e_ij)
         if pauli_A:
             if use_S:
                 raise ValueError("pauli_A is only implemented without dissipation (use_S=false)")
@@ -154,7 +155,10 @@ class GeneratorHead(nn.Module):
         if G_ext is not None:
             G = G_ext.to(G.dtype)
         P = torch.linalg.matrix_exp(dt[:, None, None] * G)
-        Z = self.w_z(h).reshape(N, n * self.m)
+        Z = self.w_z(h)
+        if self.w_ze is not None:
+            Z = Z + self.w_ze(e.mean(2))
+        Z = Z.reshape(N, n * self.m)
         if self.quadratic:  # ||Z|| = sqrt(n), conserved by skew G (use_S=false): plays the role of <psi|psi> = 1
             Z = Z * (n ** 0.5 / Z.norm(dim=-1, keepdim=True).clamp_min(1e-8))
         Z0 = Z

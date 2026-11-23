@@ -10,6 +10,7 @@ from model.body import Body
 from model.embed import at_least_fp32
 from model.head_free import FreeHead
 from model.head_generator import GeneratorHead
+from model.ls_prior import ls_estimate
 from model.probe import Probe
 
 
@@ -27,7 +28,8 @@ class Propagator(nn.Module):
             self.head = GeneratorHead(m["d"], m["de"], m["m"], m["K"], m.get("basis_std", 0.02),
                                       m.get("use_S", True),  # absent in old configs = trained with S
                                       m.get("pair_latent", 0), m.get("pauli_A", False),
-                                      m.get("pauli_weight", 2), m.get("readout", "linear"))
+                                      m.get("pauli_weight", 2), m.get("readout", "linear"),
+                                      m.get("z0_pair", False))
         elif self.head_type == "B":
             self.head = FreeHead(m["d"], m["de"], self.horizon)
         else:
@@ -38,6 +40,16 @@ class Propagator(nn.Module):
         self.residual = m.get("residual", False)
         if self.residual and self.head_type != "A":
             raise ValueError("residual anchor needs head A")
+        # least-squares 2-local estimate from the context, an extra input of the head (zero-init: starts as without)
+        self.ls_lam = m.get("ls_lam", 1e-3)
+        if m.get("ls_prior", False):
+            d, de = m["d"], m["de"]
+            self.ls_h = nn.Sequential(nn.Linear(3, d), nn.GELU(), nn.Linear(d, d))
+            self.ls_e = nn.Sequential(nn.Linear(9, de), nn.GELU(), nn.Linear(de, de))
+            for net in (self.ls_h, self.ls_e):
+                nn.init.zeros_(net[-1].weight); nn.init.zeros_(net[-1].bias)
+        else:
+            self.ls_h = None
 
     def _autocast(self, device):
         if self.amp and device.type == "cuda":
@@ -65,6 +77,21 @@ class Propagator(nn.Module):
         hA = h[bidx[:, None], anchors].reshape(B * A, n, -1)
         eA = e[bidx[:, None], anchors].reshape(B * A, n, n, -1)
         dtA = dt[:, None].expand(B, A).reshape(-1)
+        if self.ls_h is not None:  # one estimate per anchor, from frames 0..anchor of its window (true or fed back)
+            S = node.shape[1]
+            ctx_n = node[:, None].expand(B, A, *node.shape[1:]).reshape(B * A, S, n, 3)
+            ctx_e = edge[:, None].expand(B, A, *edge.shape[1:]).reshape(B * A, S, n, n, 9)
+            pA = None if perm is None else perm[:, None].expand(B, A, n).reshape(B * A, n)
+            if group > 1:  # groups of trajectories must stay consecutive per anchor index
+                order = torch.arange(B * A, device=h.device).view(B, A).t().reshape(-1)
+                hl, Jl = ls_estimate(ctx_n[order], ctx_e[order], dtA[order], anchors.reshape(-1)[order],
+                                     self.ls_lam, pA[order], group)
+                back = torch.argsort(order)
+                hl, Jl = hl[back], Jl[back]
+            else:
+                hl, Jl = ls_estimate(ctx_n, ctx_e, dtA, anchors.reshape(-1), self.ls_lam)
+            hA = hA + self.ls_h(hl.to(hA.dtype))
+            eA = eA + self.ls_e(Jl.to(eA.dtype))
         o = None
         if self.residual:  # observed frame at each anchor
             o = (node[bidx[:, None], anchors].reshape(B * A, n, 3),

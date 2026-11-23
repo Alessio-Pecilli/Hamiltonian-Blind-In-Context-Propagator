@@ -107,6 +107,29 @@ jobs.append(("n10_grp_pool4_k8", [("n10_grp_pool4", "n10_grp_pool4", "media su 4
              "stessa hamiltoniana nuova (K = 1, 2, 4, 8; 20 hamiltoniane con 25 stati ciascuna) e ognuna e prevista con il generatore "
              "medio. Confronto: il modello addestrato a coppie senza media, con la media solo in test."))
 extra["n10_grp_pool4_k8"] = dict(BIG, data="datasets/n10sets/test.h5", block=16, ckpt="runs/n10_grp_pool4/last.pt")
+jobs.append(("n10_ls_roll", [("n10_small_roll_we4", "n10_small_roll_we4", "rete di riferimento", False),
+                              ("n10_ls_roll", "n10_ls_roll", "rete con stima dei coefficienti in ingresso", True)],
+             "n10: stima dei coefficienti ai minimi quadrati dal contesto come ingresso della rete (HPC)", 'Stima ai minimi quadrati dei coefficienti di una hamiltoniana generica a 1 e 2 corpi (tutti i 435 coefficienti, nessuna ipotesi di famiglia), fatta solo sulle medie e sui correlatori del contesto (equazioni di Ehrenfest dei termini a un qubit, regolarizzazione ridge per i contesti corti); la stima entra nel generatore come ingresso in piu, e lo stato latente iniziale usa anche le informazioni di coppia. Per il resto come il modello di riferimento: modello piccolo, roll out a blocchi da 16, correlatori pesati 4 volte, 40000 step.'))
+extra["n10_ls_roll"] = dict(BIG, data="datasets/n10/test.h5", block=16)
+jobs.append(("n10_ls_roll_start128", [("n10_small_roll_we4", "n10_small_roll_we4_start128", "rete di riferimento", False),
+                                      ("n10_ls_roll", "n10_ls_roll_start128", "rete con stima dei coefficienti in ingresso", True)],
+             "n10: stima dei coefficienti come ingresso della rete, previsione sempre dal passo 128 (HPC)",
+             "Le due reti della voce precedente con tutti i contesti che finiscono al passo 128: il contesto non parte piu da uno stato prodotto."))
+extra["n10_ls_roll_start128"] = dict(BIG, data="datasets/n10/test.h5", block=16, ckpt="runs/n10_ls_roll/last.pt")
+for sfx, where in (("", "contesto che parte da t = 0 (stato iniziale prodotto)"), ("_start128", "tutti i contesti che finiscono al passo 128 (stato iniziale entangled)")):
+    jobs.append((f"n10_exact{sfx}", [("n10_small_roll_we4", "n10_small_roll_we4" + sfx, "rete di riferimento", True),
+                                      ("hl_fair_exact", f"n10_exact{sfx}", "simulazione esatta", False)],
+                 f"n10: simulazione esatta con coefficienti e stato stimati dal contesto, {where} (HPC)", 'Nessuna rete. Dal solo contesto si stimano i coefficienti della hamiltoniana generica a 1 e 2 corpi (minimi quadrati) e lo stato quantistico completo (1024 ampiezze), poi si simula esattamente. Tre varianti: coefficienti fissi e solo lo stato adattato al contesto; coefficienti e stato adattati insieme; generatore libero (qualunque matrice hermitiana 1024x1024, nessuna struttura a 1 e 2 corpi) e stato adattati insieme, cioe spazio latente non compresso. Lo stato parte dallo stato prodotto letto al primo passo del contesto, poi viene adattato. 12 traiettorie di test. Il modello e quello di riferimento (rete senza stima).'))
+    extra[f"n10_exact{sfx}"] = dict(base=["persistence", "dmd"], data="datasets/n10/test.h5", block=16, ckpt="runs/n10_small_roll_we4/last.pt")
+jobs.append(("n10_ls_pool4_k8", [("n10_grp_pool4", "n10_grp_pool4", "senza stima, test su 1 traiettoria", False)]
+             + [("n10_ls_pool4", "n10_ls_pool4", "con stima, test su 1 traiettoria", True)]
+             + [("n10_ls_pool4", f"n10_ls_pool4_k{k}", f"con stima, test con {k} traiettorie", True) for k in (2, 4, 8)]
+             + [("n10_grp_pool4", "n10_grp_pool4_k8", "senza stima, test con 8 traiettorie", True)],
+             "n10: stima dei coefficienti come ingresso della rete, con piu traiettorie della stessa hamiltoniana (HPC)",
+             "Come la voce del generatore medio su gruppi di 4 traiettorie, con in piu la stima ai minimi quadrati dei coefficienti in ingresso; "
+             "con K traiettorie della stessa hamiltoniana la stima usa le equazioni di tutte e K insieme (scenario di laboratorio: piu preparazioni dello stesso sistema). "
+             "Test su 20 hamiltoniane nuove con 25 stati ciascuna."))
+extra["n10_ls_pool4_k8"] = dict(BIG, data="datasets/n10sets/test.h5", block=16, ckpt="runs/n10_ls_pool4/last.pt")
 os.environ.setdefault("HBICP_DMD_LIB", os.path.abspath("datasets/n10sets/dmd_lib.npy"))
 for name, keep, label, notes in jobs:
     marker = f"results/{name}/.published"

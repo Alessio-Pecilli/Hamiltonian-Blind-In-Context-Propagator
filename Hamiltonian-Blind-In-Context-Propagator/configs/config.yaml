@@ -22,6 +22,9 @@ common:
     pauli_weight: 2        # max Pauli weight of the basis strings (0 = all 4^q); m must be 2^q
     residual: false        # anchor on the last observed frame: o_T + dec(z_k) - dec(z_0) (head A only)
     readout: linear        # linear = tanh(D z) (v0.1) | quadratic = z^T C z (Born-rule-like; use with use_S=false)
+    ls_prior: false        # least-squares generic 2-local estimate from the context (model/ls_prior.py) as extra head input
+    ls_lam: 1.0e-3         # its ridge penalty, relative to the trace of the normal matrix
+    z0_pair: false         # latent start z_0 also from the pair features e_ij (else from the site features only)
     use_S: false          # false = no dissipation (S = 0, G purely skew-symmetric): closed-system data
     bf16: true             # bf16 autocast for the body on CUDA; head always float32
     checkpointing: false
