@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261126-172205_n10-simulazione-esatta-con-coefficienti-e-stato-stimati-dal-contesto-tutti-i-contesti-che-finiscono-al-passo-128-stato-iniziale-entangled-hpc.json",
+  "latest": "runs/20261126-194045_n10-stima-dei-coefficienti-come-ingresso-della-rete-con-piu-traiettorie-della-stessa-hamiltoniana-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261126-194045_n10-stima-dei-coefficienti-come-ingresso-della-rete-con-piu-traiettorie-della-stessa-hamiltoniana-hpc.json",
+      "label": "n10: stima dei coefficienti come ingresso della rete, con piu traiettorie della stessa hamiltoniana (HPC)",
+      "generated_at": "2026-11-26T19:40:45",
+      "git_commit": "ffe05472cc207dfc6d819b322e6f81434f9ea650",
+      "notes": "Come la voce del generatore medio su gruppi di 4 traiettorie, con in piu la stima ai minimi quadrati dei coefficienti in ingresso; con K traiettorie della stessa hamiltoniana la stima usa le equazioni di tutte e K insieme (scenario di laboratorio: piu preparazioni dello stesso sistema). Test su 20 hamiltoniane nuove con 25 stati ciascuna."
+    },
     {
       "file": "runs/20261126-172205_n10-simulazione-esatta-con-coefficienti-e-stato-stimati-dal-contesto-tutti-i-contesti-che-finiscono-al-passo-128-stato-iniziale-entangled-hpc.json",
       "label": "n10: simulazione esatta con coefficienti e stato stimati dal contesto, tutti i contesti che finiscono al passo 128 (stato iniziale entangled) (HPC)",
