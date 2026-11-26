@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261126-172152_n10-stima-dei-coefficienti-come-ingresso-della-rete-previsione-sempre-dal-passo-128-hpc.json",
+  "latest": "runs/20261126-172159_n10-simulazione-esatta-con-coefficienti-e-stato-stimati-dal-contesto-contesto-che-parte-da-t-0-stato-iniziale-prodotto-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261126-172159_n10-simulazione-esatta-con-coefficienti-e-stato-stimati-dal-contesto-contesto-che-parte-da-t-0-stato-iniziale-prodotto-hpc.json",
+      "label": "n10: simulazione esatta con coefficienti e stato stimati dal contesto, contesto che parte da t = 0 (stato iniziale prodotto) (HPC)",
+      "generated_at": "2026-11-26T17:21:59",
+      "git_commit": "daa19ddd8c58195ce25621d8f6291f5106be5ff0",
+      "notes": "Nessuna rete. Dal solo contesto si stimano i coefficienti della hamiltoniana generica a 1 e 2 corpi (minimi quadrati) e lo stato quantistico completo (1024 ampiezze), poi si simula esattamente. Tre varianti: coefficienti fissi e solo lo stato adattato al contesto; coefficienti e stato adattati insieme; generatore libero (qualunque matrice hermitiana 1024x1024, nessuna struttura a 1 e 2 corpi) e stato adattati insieme, cioe spazio latente non compresso. Lo stato parte dallo stato prodotto letto al primo passo del contesto, poi viene adattato. 12 traiettorie di test. Il modello e quello di riferimento (rete senza stima)."
+    },
     {
       "file": "runs/20261126-172152_n10-stima-dei-coefficienti-come-ingresso-della-rete-previsione-sempre-dal-passo-128-hpc.json",
       "label": "n10: stima dei coefficienti come ingresso della rete, previsione sempre dal passo 128 (HPC)",
