@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261121-095130_n10-modello-di-una-sola-famiglia-contro-modello-su-6-famiglie-test-su-catena-tfim-con-j-disordinati-vecchio-progetto-hpc.json",
+  "latest": "runs/20261126-172049_n10-stima-dei-coefficienti-ai-minimi-quadrati-dal-contesto-come-ingresso-della-rete-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261126-172049_n10-stima-dei-coefficienti-ai-minimi-quadrati-dal-contesto-come-ingresso-della-rete-hpc.json",
+      "label": "n10: stima dei coefficienti ai minimi quadrati dal contesto come ingresso della rete (HPC)",
+      "generated_at": "2026-11-26T17:20:49",
+      "git_commit": "aec23b28be4d327685f5ebc1c040b366d6e57108",
+      "notes": "Stima ai minimi quadrati dei coefficienti di una hamiltoniana generica a 1 e 2 corpi (tutti i 435 coefficienti, nessuna ipotesi di famiglia), fatta solo sulle medie e sui correlatori del contesto (equazioni di Ehrenfest dei termini a un qubit, regolarizzazione ridge per i contesti corti); la stima entra nel generatore come ingresso in piu, e lo stato latente iniziale usa anche le informazioni di coppia. Per il resto come il modello di riferimento: modello piccolo, roll out a blocchi da 16, correlatori pesati 4 volte, 40000 step."
+    },
     {
       "file": "runs/20261121-095130_n10-modello-di-una-sola-famiglia-contro-modello-su-6-famiglie-test-su-catena-tfim-con-j-disordinati-vecchio-progetto-hpc.json",
       "label": "n10: modello di una sola famiglia contro modello su 6 famiglie, test su catena TFIM con J disordinati (vecchio progetto) (HPC)",
