@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261126-172049_n10-stima-dei-coefficienti-ai-minimi-quadrati-dal-contesto-come-ingresso-della-rete-hpc.json",
+  "latest": "runs/20261126-172152_n10-stima-dei-coefficienti-come-ingresso-della-rete-previsione-sempre-dal-passo-128-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261126-172152_n10-stima-dei-coefficienti-come-ingresso-della-rete-previsione-sempre-dal-passo-128-hpc.json",
+      "label": "n10: stima dei coefficienti come ingresso della rete, previsione sempre dal passo 128 (HPC)",
+      "generated_at": "2026-11-26T17:21:52",
+      "git_commit": "6d40a4b8945f97d739a58254cd7ce0153d6a6386",
+      "notes": "Le due reti della voce precedente con tutti i contesti che finiscono al passo 128: il contesto non parte piu da uno stato prodotto."
+    },
     {
       "file": "runs/20261126-172049_n10-stima-dei-coefficienti-ai-minimi-quadrati-dal-contesto-come-ingresso-della-rete-hpc.json",
       "label": "n10: stima dei coefficienti ai minimi quadrati dal contesto come ingresso della rete (HPC)",
