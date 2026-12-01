@@ -54,8 +54,11 @@ def _evolve(U, psi, L):
     return torch.stack(out)
 
 
-def fit_and_forecast(node, edge, H, dt, mode: str, iters: int = 1500, lam: float = 1e-3, lr: float = 1e-2):
-    """node (T+1, n, 3), edge (T+1, n, n, 9) context -> forecast node (H, n, 3), edge (H, n, n, 9) float32."""
+def fit_and_forecast(node, edge, H, dt, mode: str, iters: int = 1500, lam: float = 1e-3, lr: float = 1e-2,
+                     psi_last=None):
+    """node (T+1, n, 3), edge (T+1, n, n, 9) context -> forecast node (H, n, 3), edge (H, n, n, 9) float32.
+    psi_last (2^n,): start from this state at the LAST context frame (e.g. a learned estimate) instead of the product
+    state of frame 0; the context is then matched by evolving it backwards. iters = 0: no fit, forecast directly."""
     from eval.baselines import flatten_obs, unflatten_obs
     from model.ls_prior import normal_equations, solve
     n, L = node.shape[1], node.shape[0]
@@ -64,7 +67,9 @@ def fit_and_forecast(node, edge, H, dt, mode: str, iters: int = 1500, lam: float
     tn, te = torch.tensor(node)[None], torch.tensor(edge)[None]
     M, r = normal_equations(tn, te, torch.tensor([dt]), torch.tensor([L - 1]))
     theta0 = solve(M, r, lam)[0].float().to(DEV)
-    psi0 = torch.tensor(product_state_from_o0(node[0].astype(np.float64)), dtype=torch.complex64, device=DEV)
+    at_end = psi_last is not None
+    psi0 = torch.tensor(psi_last if at_end else product_state_from_o0(node[0].astype(np.float64)),
+                        dtype=torch.complex64, device=DEV)
     pr = torch.nn.Parameter(psi0.real.clone())
     pi = torch.nn.Parameter(psi0.imag.clone())
     params = [pr, pi]
@@ -89,16 +94,18 @@ def fit_and_forecast(node, edge, H, dt, mode: str, iters: int = 1500, lam: float
         return p / p.norm()
 
     expU = lambda: U0 if Hm is None else torch.linalg.matrix_exp(-1j * dt * Hm())
+    ctx = lambda U: _evolve(U.conj().T, state(), L).flip(0) if at_end else _evolve(U, state(), L)
     for _ in range(iters):
         U = expU()
-        loss = ((P.observables(_evolve(U, state(), L)) - obs) ** 2).mean()
+        loss = ((P.observables(ctx(U)) - obs) ** 2).mean()
         opt.zero_grad()
         loss.backward()
         opt.step()
         sched.step()
     with torch.no_grad():
         U = expU()
-        pred = P.observables(_evolve(U, state(), L + H)[L:]).cpu().numpy().astype(np.float64)
+        Psi = _evolve(U, state(), H + 1)[1:] if at_end else _evolve(U, state(), L + H)[L:]
+        pred = P.observables(Psi).cpu().numpy().astype(np.float64)
     pn, pe = unflatten_obs(pred, n)
     return pn.astype(np.float32), pe.astype(np.float32)
 

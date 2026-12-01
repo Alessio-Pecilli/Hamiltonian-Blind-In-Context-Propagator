@@ -130,6 +130,11 @@ jobs.append(("n10_ls_pool4_k8", [("n10_grp_pool4", "n10_grp_pool4", "senza stima
              "con K traiettorie della stessa hamiltoniana la stima usa le equazioni di tutte e K insieme (scenario di laboratorio: piu preparazioni dello stesso sistema). "
              "Test su 20 hamiltoniane nuove con 25 stati ciascuna."))
 extra["n10_ls_pool4_k8"] = dict(BIG, data="datasets/n10sets/test.h5", block=16, ckpt="runs/n10_ls_pool4/last.pt")
+for sfx, where in (("", "contesto che parte da t = 0"), ("_start128", "tutti i contesti che finiscono al passo 128")):
+    jobs.append((f"n10_state{sfx}", [("n10_small_roll_we4", "n10_small_roll_we4" + sfx, "rete di riferimento", True),
+                                      ("hl_fair_state", f"n10_state{sfx}", "stato appreso", False)],
+                 f"n10: prova preliminare di un modello che impara lo stato quantistico, {where} (HPC)", "Prova preliminare di un modello che impara lo STATO quantistico dal contesto: il corpo transformer legge le medie e i correlatori passati e una testa scrive lo stato all'ultimo istante come MPS (dimensione di legame 32, sufficiente per qualunque stato di 10 qubit), partendo dallo stato prodotto letto dalle medie a un qubit. Addestrato su 4000 traiettorie con lo stato vero della simulazione (fedelta) e con la coerenza con le osservabili; in test vede solo le osservabili. Previsioni: lo stato stimato evoluto con l'hamiltoniana vera (state_trueH), con quella stimata ai minimi quadrati dal contesto (state_lsH), oppure usato come punto di partenza per adattare insieme stato e hamiltoniana al contesto (state_joint). Riferimenti: stato vero con hamiltoniana stimata (true_lsH) e stato vero perturbato a fedelta 0,5 poi adattato (pert_joint: dice se lo stato e ricostruibile dal contesto). 12 traiettorie di test."))
+    extra[f"n10_state{sfx}"] = dict(base=["persistence", "dmd"], data="datasets/n10/test.h5", block=16, ckpt="runs/n10_small_roll_we4/last.pt")
 os.environ.setdefault("HBICP_DMD_LIB", os.path.abspath("datasets/n10sets/dmd_lib.npy"))
 for name, keep, label, notes in jobs:
     marker = f"results/{name}/.published"

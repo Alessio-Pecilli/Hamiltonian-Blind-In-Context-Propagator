@@ -50,6 +50,11 @@
 #   U / I  exact simulation from the context only (eval/exact_fit.py, no model): generic 2-local H by least squares,
 #      state fitted (hl_ls_state), H and state refined together (hl_ls_joint), free Hermitian 1024x1024 generator on the
 #      full state (free_h: uncompressed latent, no structure). 12 test trajectories; U from t=0, I every context ending at 128.
+#   K  n10_state (+ n10_state_fid, fidelity loss only): preliminary model that learns the quantum STATE from the context (state_train.py, model/state_head.py):
+#      body + MPS head (bond dimension 32), trained on 4000 training trajectories with their true states (regenerated
+#      from the seeds, tools/make_states.py); tested on 12 test trajectories from t=0 and with contexts ending at 128:
+#      state fidelity and forecasts by exact evolution of the estimated state (true H, least-squares H, joint refinement),
+#      plus the identifiability check (true state perturbed to fidelity 0.5, then refined).
 # A fair-HL baseline (CPU) runs in the background next to A/B/C.
 set -o pipefail
 cd "$(dirname "$0")/../.."
@@ -65,10 +70,10 @@ SMALL=(model.d=128 model.de=32 model.nh=4 model.L=3 model.m=32 model.K=32)
 WIDE=(model.d=256 model.de=64 model.nh=8 model.L=6 model.m=64 model.K=64)
 LSP=(model.ls_prior=true model.z0_pair=true)
 if [ "${SMOKE:-0}" = 1 ]; then
-  MAIL=""; STEPS_A=${STEPS_A:-20}; STEPS_B=${STEPS_B:-30}; STEPS_C=${STEPS_C:-10}; STEPS_D=${STEPS_D:-10}; STEPS_E=${STEPS_E:-10}; STEPS_F=${STEPS_F:-10}; STEPS_V=${STEPS_V:-10}; STEPS_S=${STEPS_S:-10}; STEPS_P=${STEPS_P:-10}; STEPS_M=${STEPS_M:-10}; STEPS_W=${STEPS_W:-10}; STEPS_Q=${STEPS_Q:-10}; STEPS_Y=${STEPS_Y:-10}; STEPS_Z=${STEPS_Z:-10}; STEPS_O=${STEPS_O:-10}; STEPS_L=${STEPS_L:-10}; STEPS_J=${STEPS_J:-10}
+  MAIL=""; STEPS_A=${STEPS_A:-20}; STEPS_B=${STEPS_B:-30}; STEPS_C=${STEPS_C:-10}; STEPS_D=${STEPS_D:-10}; STEPS_E=${STEPS_E:-10}; STEPS_F=${STEPS_F:-10}; STEPS_V=${STEPS_V:-10}; STEPS_S=${STEPS_S:-10}; STEPS_P=${STEPS_P:-10}; STEPS_M=${STEPS_M:-10}; STEPS_W=${STEPS_W:-10}; STEPS_Q=${STEPS_Q:-10}; STEPS_Y=${STEPS_Y:-10}; STEPS_Z=${STEPS_Z:-10}; STEPS_O=${STEPS_O:-10}; STEPS_L=${STEPS_L:-10}; STEPS_J=${STEPS_J:-10}; STEPS_K=${STEPS_K:-10}; KX=(--max_traj 1 --iters 5 --workers 0); NST=8
   CK=(train.ckpt_every=10 train.eval_every=1000000 train.batch_size=2 train.T_max=32 train.H=8); EV=(--max_traj 2 --batch_size 2); HL_N=1; HL_T="16"
 else
-  STEPS_A=${STEPS_A:-20000}; STEPS_B=${STEPS_B:-60000}; STEPS_C=${STEPS_C:-40000}; STEPS_D=${STEPS_D:-40000}; STEPS_E=${STEPS_E:-40000}; STEPS_F=${STEPS_F:-40000}; STEPS_V=${STEPS_V:-40000}; STEPS_S=${STEPS_S:-40000}; STEPS_P=${STEPS_P:-40000}; STEPS_M=${STEPS_M:-40000}; STEPS_W=${STEPS_W:-40000}; STEPS_Q=${STEPS_Q:-40000}; STEPS_Y=${STEPS_Y:-40000}; STEPS_Z=${STEPS_Z:-40000}; STEPS_O=${STEPS_O:-10000}; STEPS_L=${STEPS_L:-40000}; STEPS_J=${STEPS_J:-40000}
+  STEPS_A=${STEPS_A:-20000}; STEPS_B=${STEPS_B:-60000}; STEPS_C=${STEPS_C:-40000}; STEPS_D=${STEPS_D:-40000}; STEPS_E=${STEPS_E:-40000}; STEPS_F=${STEPS_F:-40000}; STEPS_V=${STEPS_V:-40000}; STEPS_S=${STEPS_S:-40000}; STEPS_P=${STEPS_P:-40000}; STEPS_M=${STEPS_M:-40000}; STEPS_W=${STEPS_W:-40000}; STEPS_Q=${STEPS_Q:-40000}; STEPS_Y=${STEPS_Y:-40000}; STEPS_Z=${STEPS_Z:-40000}; STEPS_O=${STEPS_O:-10000}; STEPS_L=${STEPS_L:-40000}; STEPS_J=${STEPS_J:-40000}; STEPS_K=${STEPS_K:-20000}; KX=(); NST=4000
   CK=(); EV=(); HL_N=${HL_N:-20}; HL_T="16 32 64"
 fi
 
@@ -335,6 +340,17 @@ for s in $STAGES; do
       EVX=(--max_traj 12 --start 128)
       bline n10_exact_start128 datasets/n10/test.h5 "8 16 32 64 128" "hl_ls_state hl_ls_joint free_h"
       EVX=() ;;
+    K)
+      n10data || { fail "n10 datasets"; continue; }
+      for sp in train:$NST test:50; do
+        o=datasets/n10/states_${sp%:*}.h5
+        [ -f $o ] || { python -m tools.make_states datasets/n10/${sp%:*}.h5 $o.tmp --ntraj ${sp#*:} --workers $W && mv $o.tmp $o; } || { fail "states ${sp%:*}"; continue 2; }
+      done
+      for v in "n10_state:" "n10_state_fid:--lam_obs 0 --no_pert"; do   # fidelity + observables / fidelity only
+        r=${v%%:*}; [ -f results/${r}_start128/results.json ] && continue; mkdir -p "runs/$r"
+        python state_train.py --train datasets/n10/train.h5 --train_states datasets/n10/states_train.h5           --test datasets/n10/test.h5 --test_states datasets/n10/states_test.h5 --out runs/$r --steps $STEPS_K           ${v#*:} "${KX[@]}" 2>&1 | tee -a runs/$r/train_eval.log
+        [ "${PIPESTATUS[0]}" -eq 0 ] && notify "$r finished" || fail "$r"
+      done ;;
     E)
       gen12 || { fail "n12 datasets"; continue; }
       stage n12_small hpc "$STEPS_E" datasets/n12/test.h5 "8 16 32 64 128" "persistence dmd dmd4" "${RES[@]}" "${SMALL[@]}"         data.train=datasets/n12/train.h5 data.val=datasets/n12/val.h5 data.test=datasets/n12/test.h5 ;;
