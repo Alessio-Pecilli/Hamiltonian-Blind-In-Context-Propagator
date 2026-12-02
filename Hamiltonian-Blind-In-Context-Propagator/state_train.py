@@ -49,7 +49,8 @@ def train(a, dev):
     with h5py.File(a.train_states) as g:
         Ns = g["psi"].shape[0]
     ds = TrajectoryDataset(a.train, (a.T_min, a.T_max), 1, anchors=1, permute=False, preload=False)
-    loader = DataLoader(Subset(ds, range(Ns)), batch_size=min(a.batch, Ns),  # drop_last: never an empty loader shuffle=True, num_workers=a.workers,
+    # batch <= Ns: with drop_last a batch larger than the set would give an empty loader
+    loader = DataLoader(Subset(ds, range(Ns)), batch_size=min(a.batch, Ns), shuffle=True, num_workers=a.workers,
                         collate_fn=collate, drop_last=True, persistent_workers=a.workers > 0)
     model = StateModel(chi=a.chi, prior=not a.no_prior).to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
@@ -63,7 +64,7 @@ def train(a, dev):
     t_last = time.time()
     while step < a.steps:
         for b in loader:
-            lr = a.lr * min(1, (step + 1) / min(1000, a.steps // 10)) * 0.5 * (1 + math.cos(math.pi * step / a.steps))
+            lr = a.lr * min(1, (step + 1) / max(1, min(1000, a.steps // 10))) * 0.5 * (1 + math.cos(math.pi * step / a.steps))
             for gr in opt.param_groups:
                 gr["lr"] = lr
             idx, t = b["index"].numpy(), (b["t0"] + b["T"]).numpy()
