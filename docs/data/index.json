@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261126-194045_n10-stima-dei-coefficienti-come-ingresso-della-rete-con-piu-traiettorie-della-stessa-hamiltoniana-hpc.json",
+  "latest": "runs/20261202-161920_n10-prova-preliminare-di-un-modello-che-impara-lo-stato-quantistico-contesto-che-parte-da-t-0-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261202-161920_n10-prova-preliminare-di-un-modello-che-impara-lo-stato-quantistico-contesto-che-parte-da-t-0-hpc.json",
+      "label": "n10: prova preliminare di un modello che impara lo stato quantistico, contesto che parte da t = 0 (HPC)",
+      "generated_at": "2026-12-02T16:19:20",
+      "git_commit": "765dce760a8490419b192d32618072c47fa1ccd8",
+      "notes": "Prova preliminare di un modello che impara lo STATO quantistico dal contesto: il corpo transformer legge le medie e i correlatori passati e una testa scrive lo stato all'ultimo istante come MPS (dimensione di legame 32, sufficiente per qualunque stato di 10 qubit), partendo dallo stato prodotto letto dalle medie a un qubit. Addestrato su 4000 traiettorie con lo stato vero della simulazione (fedelta) e con la coerenza con le osservabili; in test vede solo le osservabili. Previsioni: lo stato stimato evoluto con l'hamiltoniana vera (state_trueH), con quella stimata ai minimi quadrati dal contesto (state_lsH), oppure usato come punto di partenza per adattare insieme stato e hamiltoniana al contesto (state_joint). Riferimenti: stato vero con hamiltoniana stimata (true_lsH) e stato vero perturbato a fedelta 0,5 poi adattato (pert_joint: dice se lo stato e ricostruibile dal contesto). 12 traiettorie di test."
+    },
     {
       "file": "runs/20261126-194045_n10-stima-dei-coefficienti-come-ingresso-della-rete-con-piu-traiettorie-della-stessa-hamiltoniana-hpc.json",
       "label": "n10: stima dei coefficienti come ingresso della rete, con piu traiettorie della stessa hamiltoniana (HPC)",
