@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261204-191116_n10-dlinear-globale-addestrato-su-64-hamiltoniane-fisse-test-su-hamiltoniane-viste-e-nuove-hpc.json",
+  "latest": "runs/20261204-191122_n10-stati-iniziali-entangled-a-coppie-rete-addestrata-su-stati-prodotto-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261204-191122_n10-stati-iniziali-entangled-a-coppie-rete-addestrata-su-stati-prodotto-hpc.json",
+      "label": "n10: stati iniziali entangled a coppie, rete addestrata su stati prodotto (HPC)",
+      "generated_at": "2026-12-04T19:11:22",
+      "git_commit": "bf24c3eb75d698dee2f6aeb03f571c97b52e61ac",
+      "notes": "Le stesse 500 hamiltoniane del test principale, ma lo stato iniziale e un prodotto di stati casuali (Haar) di due qubit su coppie scelte a caso, anche lontane: i correlatori connessi sono grandi fin dall'inizio. La rete e quella di riferimento, addestrata solo su stati prodotto a un qubit: e un test fuori distribuzione, senza nuovo training. Errore relativo anche sulla parte connessa e sul prodotto delle medie."
+    },
     {
       "file": "runs/20261204-191116_n10-dlinear-globale-addestrato-su-64-hamiltoniane-fisse-test-su-hamiltoniane-viste-e-nuove-hpc.json",
       "label": "n10: DLinear globale addestrato su 64 hamiltoniane fisse, test su hamiltoniane viste e nuove (HPC)",
