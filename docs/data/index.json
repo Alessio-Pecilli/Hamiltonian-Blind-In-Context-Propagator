@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261204-191122_n10-stati-iniziali-entangled-a-coppie-rete-addestrata-su-stati-prodotto-hpc.json",
+  "latest": "runs/20261205-003627_n10-rete-di-riferimento-addestrata-con-tre-seed-diversi-tfim-contesto-da-t-0-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261205-003627_n10-rete-di-riferimento-addestrata-con-tre-seed-diversi-tfim-contesto-da-t-0-hpc.json",
+      "label": "n10: rete di riferimento addestrata con tre seed diversi, TFIM, contesto da t = 0 (HPC)",
+      "generated_at": "2026-12-05T00:36:27",
+      "git_commit": "fecffaa7ac36e270282767919461662b032bf399",
+      "notes": "La rete di riferimento (TFIM, 8000 hamiltoniane). Stessa ricetta, stessi dati e stesso numero di passi; cambia solo il seed (inizializzazione dei pesi e ordine delle finestre di training). Serve a vedere quanto variano i risultati da un training all'altro. Contesti di 8, 16, 32 e 64 passi; le baseline sono quelle del seed 0."
+    },
     {
       "file": "runs/20261204-191122_n10-stati-iniziali-entangled-a-coppie-rete-addestrata-su-stati-prodotto-hpc.json",
       "label": "n10: stati iniziali entangled a coppie, rete addestrata su stati prodotto (HPC)",
