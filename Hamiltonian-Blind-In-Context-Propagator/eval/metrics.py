@@ -198,7 +198,7 @@ def evaluate_model(model, path: str, T_list, horizon: int, device, batch_size: i
                              fixed_T=T, fixed_t0=t0, num_workers=num_workers, group=group if group > 1 else 0)
         rn_all, re_all, fid_all, gate, attn, adj, J, h = [], [], [], [], [], [], [], []
         rel = RelMetrics()
-        pJ, ph, padj, S_F, Gn = [], [], [], [], []
+        pJ, ph, padj, S_F, Gn, idx = [], [], [], [], [], []
         n_steps, t_model = 0, 0.0
         for bi, batch in enumerate(loader):
             if max_batches is not None and bi >= max_batches:
@@ -241,6 +241,7 @@ def evaluate_model(model, path: str, T_list, horizon: int, device, batch_size: i
             if "gate" in pred:
                 gate.append(pred["gate"][:, 0].cpu().numpy())
                 S_F.append(pred["S_F"][:, 0].cpu().numpy())
+                idx.append(batch["index"].cpu().numpy())
             if graph and "attn" in pred:
                 # time-, head- and block-averaged spatial attention, symmetrised
                 a = torch.stack([x.float().mean((1, 2)) for x in pred["attn"]]).mean(0)
@@ -256,6 +257,12 @@ def evaluate_model(model, path: str, T_list, horizon: int, device, batch_size: i
         if gate:
             res["auroc_gate"] = auroc(upper_pairs(np.concatenate(gate)), adj_u)
             res["S_F"] = float(np.concatenate(S_F).mean())
+            with h5py.File(path, "r") as f:
+                g = (f["gamma1"][()], f["gammaphi"][()]) if "gamma1" in f else None
+            if g is not None:  # open-system data (data/lindblad.py): is the learned dissipation the true one?
+                i, sf = np.concatenate(idx), np.concatenate(S_F)
+                res["S_F_corr_g1"] = pearson(sf, g[0][i])                  # population decay rate
+                res["S_F_corr_g2"] = pearson(sf, g[0][i] / 2 + g[1][i])     # coherence decay rate
         if attn:
             res["auroc_attn"] = auroc(upper_pairs(np.concatenate(attn)), adj_u)
         if Gn:  # read-out from the effective generator G (true h, J, adj only used here, after the fact)

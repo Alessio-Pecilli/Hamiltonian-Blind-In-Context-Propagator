@@ -102,12 +102,13 @@ def generate_open_file(out, n, ntraj, L, dt, family, seed, g1_range=(0.01, 0.1),
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     seeds = [traj_seed(seed, k) for k in range(ntraj)]
     t0 = time.time()
+    fam = f"{family}_lindblad"  # not a family of data.generate: the closed-system oracle baselines refuse the file
     with h5py.File(out, "w") as f:
-        f.attrs.update(dict(n=n, L_traj=L, dt=dt, family=family, base_seed=seed, ntraj=ntraj, n_sets=0, set_seed=0,
-                            spec="propagator_spec v0.1 + Lindblad", init="product", families=family,
+        f.attrs.update(dict(n=n, L_traj=L, dt=dt, family=fam, base_seed=seed, ntraj=ntraj, n_sets=0, set_seed=0,
+                            spec="propagator_spec v0.1 + Lindblad", init="product", families=fam,
                             dissipation="amplitude damping + dephasing", g1_range=g1_range, gphi_range=gphi_range, substeps=sub))
         f.create_dataset("set_id", data=-np.ones(ntraj, "i4"))
-        f.create_dataset("fam", data=np.array([family] * ntraj, "S16"))
+        f.create_dataset("fam", data=np.array([fam] * ntraj, "S16"))
         dn = f.create_dataset("node", (ntraj, L, n, 3), "f4", chunks=(1, L, n, 3))
         de = f.create_dataset("edge", (ntraj, L, n, n, 9), "f4", chunks=(1, L, n, n, 9))
         f.create_dataset("dt", data=np.full(ntraj, dt, "f4"))

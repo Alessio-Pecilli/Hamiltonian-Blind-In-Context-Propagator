@@ -180,6 +180,15 @@ jobs.append(("n10_small_roll_on_pairs", [("n10_small_roll", "n10_small_roll_on_p
              "i correlatori connessi sono grandi fin dall'inizio. La rete e quella di riferimento, addestrata solo su stati prodotto a un qubit: e un test fuori distribuzione, senza nuovo training. "
              "Errore relativo anche sulla parte connessa e sul prodotto delle medie."))
 extra["n10_small_roll_on_pairs"] = dict(BIG, data="datasets/n10pairs/test.h5", block=16, ckpt="runs/n10_small_roll/last.pt")
+for sfx, where in (("", "contesto da t = 0"), ("_start64", "previsione sempre dal passo 64")):
+    jobs.append((f"n10_diss_S{sfx}", [("n10_diss_S", f"n10_diss_S{sfx}", "rete con parte dissipativa S", False), ("n10_diss_noS", f"n10_diss_noS{sfx}", "rete senza S", True),
+                                      ("n10_small_roll", f"n10_small_roll_on_diss{sfx}", "rete addestrata sui sistemi chiusi", True)],
+                 f"n10: dinamica dissipativa (Lindblad), {where} (HPC)",
+                 "Le stesse hamiltoniane TFIM e gli stessi stati iniziali del test principale, piu dissipazione su ogni qubit: smorzamento d'ampiezza e defasamento, "
+                 "con tassi estratti a caso per traiettoria tra 0,01 e 0,1 (il modello non li conosce, come l'hamiltoniana). Evoluzione esatta della matrice densita. "
+                 "Rete con la parte non hermitiana S del generatore latente attiva, la stessa rete senza S, e la rete di riferimento addestrata sui sistemi chiusi; "
+                 "stessa ricetta del modello di riferimento (8000 traiettorie, 40000 passi). Contesti di 8, 16, 32 e 64 passi."))
+    extra[f"n10_diss_S{sfx}"] = dict(BIG, data="datasets/n10diss/test.h5", block=16, ckpt="runs/n10_diss_S/last.pt")
 os.environ.setdefault("HBICP_DMD_LIB", os.path.abspath("datasets/n10sets/dmd_lib.npy"))
 for name, keep, label, notes in jobs:
     marker = f"results/{name}/.published"
