@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261205-003627_n10-rete-di-riferimento-addestrata-con-tre-seed-diversi-tfim-contesto-da-t-0-hpc.json",
+  "latest": "runs/20261205-003752_n10-rete-di-riferimento-addestrata-con-tre-seed-diversi-tfim-previsione-sempre-dal-passo-64-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261205-003752_n10-rete-di-riferimento-addestrata-con-tre-seed-diversi-tfim-previsione-sempre-dal-passo-64-hpc.json",
+      "label": "n10: rete di riferimento addestrata con tre seed diversi, TFIM, previsione sempre dal passo 64 (HPC)",
+      "generated_at": "2026-12-05T00:37:52",
+      "git_commit": "6d3c604cc7e45245e8954b93ac273067906c1ad8",
+      "notes": "La rete di riferimento (TFIM, 8000 hamiltoniane). Stessa ricetta, stessi dati e stesso numero di passi; cambia solo il seed (inizializzazione dei pesi e ordine delle finestre di training). Serve a vedere quanto variano i risultati da un training all'altro. Contesti di 8, 16, 32 e 64 passi; le baseline sono quelle del seed 0."
+    },
     {
       "file": "runs/20261205-003627_n10-rete-di-riferimento-addestrata-con-tre-seed-diversi-tfim-contesto-da-t-0-hpc.json",
       "label": "n10: rete di riferimento addestrata con tre seed diversi, TFIM, contesto da t = 0 (HPC)",
