@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261204-183011_n10-dlinear-globale-e-ar-in-contesto-con-coefficienti-comuni-contro-la-rete-tfim-contesto-da-t-0-hpc.json",
+  "latest": "runs/20261204-183018_n10-dlinear-globale-sulle-sei-famiglie-per-famiglia-contesto-da-t-0-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261204-183018_n10-dlinear-globale-sulle-sei-famiglie-per-famiglia-contesto-da-t-0-hpc.json",
+      "label": "n10: DLinear globale sulle sei famiglie, per famiglia, contesto da t = 0 (HPC)",
+      "generated_at": "2026-12-04T18:30:18",
+      "git_commit": "95b56664a342d04e3a24dada34ab87629488407e",
+      "notes": "Il DLinear globale, come nel lavoro di Perciavalle et al.: un'unica mappa lineare dagli ultimi T + 1 valori ai 64 successivi, uguale per tutte le osservabili, sulla scomposizione tendenza + resto di DLinear, stimata una volta sola (regressione ridge in forma chiusa) su tutte le finestre di tutte le traiettorie di training; in test non si adatta al contesto. Qui addestrato sulle 12000 traiettorie delle sei famiglie e valutato sul test misto e su ciascuna famiglia; per confronto la rete addestrata sulle sei famiglie, sulle stesse famiglie."
+    },
     {
       "file": "runs/20261204-183011_n10-dlinear-globale-e-ar-in-contesto-con-coefficienti-comuni-contro-la-rete-tfim-contesto-da-t-0-hpc.json",
       "label": "n10: DLinear globale e AR in contesto con coefficienti comuni, contro la rete, TFIM, contesto da t = 0 (HPC)",
