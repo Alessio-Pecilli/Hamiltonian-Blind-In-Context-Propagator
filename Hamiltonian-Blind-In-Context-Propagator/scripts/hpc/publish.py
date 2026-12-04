@@ -135,6 +135,22 @@ for sfx, where in (("", "contesto che parte da t = 0"), ("_start128", "tutti i c
                                       ("hl_fair_state", f"n10_state{sfx}", "stato appreso", False)],
                  f"n10: prova preliminare di un modello che impara lo stato quantistico, {where} (HPC)", "Prova preliminare di un modello che impara lo STATO quantistico dal contesto: il corpo transformer legge le medie e i correlatori passati e una testa scrive lo stato all'ultimo istante come MPS (dimensione di legame 32, sufficiente per qualunque stato di 10 qubit), partendo dallo stato prodotto letto dalle medie a un qubit. Addestrato su 4000 traiettorie con lo stato vero della simulazione (fedelta) e con la coerenza con le osservabili; in test vede solo le osservabili. Previsioni: lo stato stimato evoluto con l'hamiltoniana vera (state_trueH), con quella stimata ai minimi quadrati dal contesto (state_lsH), oppure usato come punto di partenza per adattare insieme stato e hamiltoniana al contesto (state_joint). Riferimenti: stato vero con hamiltoniana stimata (true_lsH) e stato vero perturbato a fedelta 0,5 poi adattato (pert_joint: dice se lo stato e ricostruibile dal contesto). 12 traiettorie di test."))
     extra[f"n10_state{sfx}"] = dict(base=["persistence", "dmd"], data="datasets/n10/test.h5", block=16, ckpt="runs/n10_small_roll_we4/last.pt")
+for fam, desc in FAMS.items():
+    jobs.append((f"n10_fam_{fam}_start64", [(f"n10_fam_{fam}", f"n10_fam_{fam}_start64", "training solo su questa famiglia", False),
+                                            ("n10_mix_roll", f"n10_mix_roll_on_{fam}_start64", "training su 6 famiglie", True)],
+                 f"n10: modello di una famiglia contro modello su 6, previsione sempre dal passo 64, test su {desc} (HPC)",
+                 "Come la voce del modello di una sola famiglia contro il modello su 6 famiglie, ma con tutti i contesti (8, 16, 32 e 64 passi) "
+                 "che finiscono al passo 64: contesto e previsione restano nei tempi visti in training. La traiettoria di esempio parte invece da t = 0."))
+    extra[f"n10_fam_{fam}_start64"] = dict(base=["persistence", "dmd", "dmd4"], block=16, data=f"datasets/n10mix/test_{fam}.h5", ckpt=f"runs/n10_fam_{fam}/last.pt")
+for sfx, where, ex in (("", "contesto che parte da t = 0", []),
+                       ("_start64", "tutti i contesti che finiscono al passo 64", ["--examples", "0", "1", "2", "3", "--examples-start", "64"])):
+    jobs.append((f"n10_small_roll_conn{sfx}", [("n10_small_roll", f"n10_small_roll_conn{sfx}", "rete di riferimento", False)],
+                 f"n10: correlatori connessi e prodotto delle medie, {where} (HPC)",
+                 "Il modello di riferimento (roll out a blocchi da 16) con contesti di 8, 16, 32 e 64 passi. Oltre all'errore sulle medie e sui correlatori, "
+                 "l'errore relativo sulle due parti di ogni correlatore: la parte connessa <s_i s_j> - <s_i><s_j> (la correlazione vera e propria) e il "
+                 "prodotto delle medie <s_i><s_j>. Si scelgono con i pulsanti 'connessi relativo' e 'prodotto delle medie relativo'."
+                 + (" L'export contiene anche quattro traiettorie d'esempio con contesti di 16 e 32 passi che finiscono al passo 64 (per le figure)." if ex else "")))
+    extra[f"n10_small_roll_conn{sfx}"] = dict(BIG, data="datasets/n10/test.h5", block=16, ckpt="runs/n10_small_roll/last.pt", args=ex)
 os.environ.setdefault("HBICP_DMD_LIB", os.path.abspath("datasets/n10sets/dmd_lib.npy"))
 for name, keep, label, notes in jobs:
     marker = f"results/{name}/.published"
@@ -154,7 +170,7 @@ for name, keep, label, notes in jobs:
     if not OFFLINE: run(["git", "pull", "--rebase", "-q"])
     r = subprocess.run([sys.executable, "-m", "tools.publish_dashboard", "--label", label, "--notes", notes, "--runs", "stage_publish/runs",
         "--results", "stage_publish/results", "--data", extra[name]["data"], "--ckpt", extra[name].get("ckpt", f"runs/{name}/last.pt"), "--baselines", *extra[name]["base"],
-        "--T", "32", "--horizon", "64", "--sample", "0", "--keep", "100", *(["--no-push"] if OFFLINE else []), *(["--block", str(extra[name]["block"])] if "block" in extra[name] else [])])
+        "--T", "32", "--horizon", "64", "--sample", "0", "--keep", "100", *(["--no-push"] if OFFLINE else []), *(["--block", str(extra[name]["block"])] if "block" in extra[name] else []), *extra[name].get("args", [])])
     if r.returncode == 0: open(marker, "w").close()
     shutil.rmtree("stage_publish", ignore_errors=True)
 

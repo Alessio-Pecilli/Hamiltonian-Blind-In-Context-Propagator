@@ -327,6 +327,7 @@ function renderEval() {
   $("Tseg").innerHTML = T.map((t) => `<button type="button" data-v="${t}" aria-pressed="${t === evalT}">${t}</button>`).join("");
   legend("lgMethods", [...methodLegend(keys), { label: "ε = 0.05", color: css("--ink-3"), dash: true, term: "eps" }]);
   const rel = evalNE.startsWith("rel"), ne = evalNE.slice(-1), eps = rel ? 0.25 : 0.05;
+  const neName = { n: "nodi", e: "coppie", c: "correlatori connessi", d: "prodotto delle medie" }[ne];
   const rid = rel ? "rel_rmse" : evalNE, sub = `<sub>${ne}</sub>`;
   $("rmseTitle").innerHTML = `${tm(rid, rel ? `RMSE${sub}(k) / ampiezza` : `RMSE${sub}(k)`)} a ${tm("T", "T")} = ${evalT}`;
   $("rmseAxisY").innerHTML = tm(rid, rel ? `RMSE${sub} relativo` : `RMSE${sub}`) + ` · linea tratteggiata: ε = ${eps}`;
@@ -342,8 +343,8 @@ function renderEval() {
   mk("cKstar", kstarCfg(ms, keys));
   // relative metrics: correlation pred-vs-true per k and k*_rel(T), nodes or pairs as in the switch above
   const cf = `corr_${ne}`, withC = keys.filter((k) => has(k, cf));
-  $("corrTitle").innerHTML = `${tm("corr_k", `Correlazione previsto–vero, ${ne === "n" ? "nodi" : "coppie"}`)} a ${tm("T", "T")} = ${evalT}`;
-  $("kstarRelTitle").innerHTML = `${tm("kstar_rel", `k*<sub>rel</sub>(T), ${ne === "n" ? "nodi" : "coppie"}`)} per metodo`;
+  $("corrTitle").innerHTML = `${tm("corr_k", `Correlazione previsto–vero, ${neName}`)} a ${tm("T", "T")} = ${evalT}`;
+  $("kstarRelTitle").innerHTML = `${tm("kstar_rel", `k*<sub>rel</sub>(T), ${neName}`)} per metodo`;
   if (!withC.length) ["cCorr", "cKstarRel"].forEach((c) => setEmpty(c, "Metriche relative non presenti in questo export"));
   else {
     const Hc = Math.max(...withC.map((k) => ms[k][evalT][cf].length));
@@ -351,7 +352,7 @@ function renderEval() {
       borderColor: mColor(k), backgroundColor: mColor(k), borderDash: mInfo(k).dash ? [5, 4] : [] })) },
       options: { parsing: false, interaction: hoverNear, plugins: { tooltip: { callbacks: { title: (it) => `k = ${it[0].parsed.x}`, label: (it) => ` ${it.dataset.label}: ${it.parsed.y.toFixed(3)}`, footer: footerFor("corr_k") } } },
         scales: { x: axis("passi nel futuro k", { type: "linear", min: 1, max: Hc }), y: axis("correlazione", { max: 1 }) } } });
-    mk("cKstarRel", kstarCfg(ms, withC, ne === "n" ? "k_star_rel" : "k_star_rel_e"));
+    mk("cKstarRel", kstarCfg(ms, withC, ne === "n" ? "k_star_rel" : `k_star_rel_${ne}`));
   }
   // fidelity
   const withF = keys.filter((k) => ms[k][evalT] && ms[k][evalT].fidelity2);

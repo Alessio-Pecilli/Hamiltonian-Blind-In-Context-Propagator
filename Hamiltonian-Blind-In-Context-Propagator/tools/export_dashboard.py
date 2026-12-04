@@ -191,7 +191,9 @@ def _predict(model, node, edge, dt, T, H, block=None, return_attn=False):
     return dict(parts[0], node=torch.cat([p["node"] for p in parts], 2), edge=torch.cat([p["edge"] for p in parts], 2))
 
 
-def sample_block(data, idx, T, horizon, ckpt, baselines, device="cpu", sample_T=(), block=None):
+def sample_block(data, idx, T, horizon, ckpt, baselines, device="cpu", sample_T=(), block=None, start=None):
+    """One test trajectory with the predictions of the model and of the baselines; start: every context T ends at this
+    step (window t0 = start - T, protocol B), else it starts at t0 = 0."""
     from eval.baselines import BASELINES
     with h5py.File(data, "r") as f:
         attrs = dict(f.attrs)
@@ -200,9 +202,10 @@ def sample_block(data, idx, T, horizon, ckpt, baselines, device="cpu", sample_T=
         if "fam" in f:  # mixed file: the family of this trajectory
             attrs["family"] = f["fam"][idx].decode()
     L, n = node.shape[:2]
-    Hk = min(horizon, L - 1 - T)
-    ctx_n, ctx_e = node[: T + 1], edge[: T + 1]
-    tgt_n, tgt_e = node[T + 1: T + 1 + Hk], edge[T + 1: T + 1 + Hk]
+    t0 = 0 if start is None else start - T
+    Hk = min(horizon, L - 1 - T - t0)
+    ctx_n, ctx_e = node[t0: t0 + T + 1], edge[t0: t0 + T + 1]
+    tgt_n, tgt_e = node[t0 + T + 1: t0 + T + 1 + Hk], edge[t0 + T + 1: t0 + T + 1 + Hk]
     preds, extra = {}, {}
     if ckpt:
         import torch
@@ -210,7 +213,7 @@ def sample_block(data, idx, T, horizon, ckpt, baselines, device="cpu", sample_T=
         from eval.evaluate import load_model
         model, ck = load_model(ckpt, torch.device(device))
         H_model = Hk if model.head_type == "A" else min(Hk, model.horizon)
-        p = _predict(model, node, edge, dt, T, H_model, block, return_attn=True)
+        p = _predict(model, node[t0:], edge[t0:], dt, T, H_model, block, return_attn=True)
         name = f"model({model.head_type})"
         preds[name] = (p["node"][0, 0].numpy(), p["edge"][0, 0].numpy())
         if "probe" in p:
@@ -232,28 +235,30 @@ def sample_block(data, idx, T, horizon, ckpt, baselines, device="cpu", sample_T=
             extra["attn"] = _r((0.5 * (a + a.T)).numpy(), 4)
     for bname in baselines:
         try:
-            preds[bname] = BASELINES[bname](ctx_n, ctx_e, Hk, attrs=attrs, seed=seed, t_abs=T)
+            preds[bname] = BASELINES[bname](ctx_n, ctx_e, Hk, attrs=attrs, seed=seed, t_abs=t0 + T)
         except Exception as ex:  # e.g. hl_oracle on a non-TFIM family
             print(f"  skip {bname}: {ex}")
     out_preds = _pack(preds, tgt_n, tgt_e, attrs, J, h)
     by_T = {}  # the same trajectory seen with other context lengths: predictions only, truth is shared
     for T2 in sample_T:
-        H2 = min(horizon, L - 1 - T2)
-        if T2 == T or H2 < 1:
+        t2 = 0 if start is None else start - T2
+        H2 = min(horizon, L - 1 - T2 - t2)
+        if T2 == T or H2 < 1 or t2 < 0:
             continue
         p2 = {}
         if ckpt:
-            q = _predict(model, node, edge, dt, T2, H2 if model.head_type == "A" else min(H2, model.horizon), block)
+            q = _predict(model, node[t2:], edge[t2:], dt, T2, H2 if model.head_type == "A" else min(H2, model.horizon), block)
             p2[name] = (q["node"][0, 0].numpy(), q["edge"][0, 0].numpy())
         for bname in baselines:
             try:
-                p2[bname] = BASELINES[bname](node[: T2 + 1], edge[: T2 + 1], H2, attrs=attrs, seed=seed, t_abs=T2)
+                p2[bname] = BASELINES[bname](node[t2: t2 + T2 + 1], edge[t2: t2 + T2 + 1], H2, attrs=attrs, seed=seed, t_abs=t2 + T2)
             except Exception as ex:
                 print(f"  skip {bname} at T={T2}: {ex}")
-        by_T[str(T2)] = dict(T=int(T2), H=int(H2), preds=_pack(p2, node[T2 + 1: T2 + 1 + H2], edge[T2 + 1: T2 + 1 + H2], attrs, J, h))
-    end = max([T + Hk] + [v["T"] + v["H"] for v in by_T.values()])
+        e2 = t2 + T2 + 1
+        by_T[str(T2)] = dict(T=int(T2), t0=int(t2), H=int(H2), preds=_pack(p2, node[e2: e2 + H2], edge[e2: e2 + H2], attrs, J, h))
+    end = max([t0 + T + Hk] + [v["t0"] + v["T"] + v["H"] for v in by_T.values()])
     full_n, full_e = node[: end + 1], edge[: end + 1]
-    s = dict(by_T=by_T, dataset=data, index=int(idx), seed=int(seed), n=int(n), dt=float(dt), T=int(T), H=int(Hk),
+    s = dict(by_T=by_T, dataset=data, index=int(idx), seed=int(seed), n=int(n), dt=float(dt), T=int(T), t0=int(t0), H=int(Hk),
              family=str(attrs.get("family")), J=_r(J, 4), h=_r(h, 4), adj=np.asarray(adj).astype(int).tolist(),
              node=_r(full_n, 4),
              edge_sel={c: _r(full_e[..., ci], 4) for c, ci in (("xx", 0), ("yz", 5), ("zz", 8))},
@@ -277,6 +282,10 @@ def add_export_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--sample-T", type=int, nargs="*", default=[8, 16, 32, 64, 128],
                     help="other context lengths for the example trajectory (dashboard T switch)")
     ap.add_argument("--block", type=int, default=None, help="example rollout of the model in blocks fed back as context")
+    ap.add_argument("--examples", type=int, nargs="*", default=[],
+                    help="indices of more example trajectories, stored in `examples` (for figures, not shown on the dashboard)")
+    ap.add_argument("--examples-T", type=int, nargs="+", default=[16, 32], help="context lengths of the examples")
+    ap.add_argument("--examples-start", type=int, default=None, help="examples with every context ending at this step")
 
 
 def build_export(a: argparse.Namespace, notes: str = "") -> dict:
@@ -289,6 +298,9 @@ def build_export(a: argparse.Namespace, notes: str = "") -> dict:
                datasets=[dataset_info(p) for p in a.data if os.path.exists(p)])
     if a.data and os.path.exists(a.data[0]):
         out["sample"] = sample_block(a.data[0], a.sample, a.T, a.horizon, a.ckpt, a.baselines, sample_T=a.sample_T, block=a.block)
+        bl = [b for b in a.baselines if b == "dmd"]  # true, model and DMD only: keeps the export small
+        out["examples"] = [sample_block(a.data[0], i, a.examples_T[0], a.horizon, a.ckpt, bl, sample_T=a.examples_T[1:],
+                                         block=a.block, start=a.examples_start) for i in a.examples]
     return _clean(out)
 
 

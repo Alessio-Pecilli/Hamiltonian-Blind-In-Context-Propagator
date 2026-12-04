@@ -55,6 +55,10 @@
 #      from the seeds, tools/make_states.py); tested on 12 test trajectories from t=0 and with contexts ending at 128:
 #      state fidelity and forecasts by exact evolution of the estimated state (true H, least-squares H, joint refinement),
 #      plus the identifiability check (true state perturbed to fidelity 0.5, then refined).
+#   H  paper, round 2, contexts T <= 64 only (inside the training range): (a) the single-family models of Y and the
+#      six-family model of M on each family's test with every context ending at step 64 (--start 64); (b) the reference
+#      model of S from t = 0 and with --start 64, with the relative error of the connected correlators and of the
+#      product of the means (rel_rmse_c / rel_rmse_d); the --start 64 export also carries example trajectories.
 # A fair-HL baseline (CPU) runs in the background next to A/B/C.
 set -o pipefail
 cd "$(dirname "$0")/../.."
@@ -351,6 +355,18 @@ for s in $STAGES; do
         python state_train.py --train datasets/n10/train.h5 --train_states datasets/n10/states_train.h5           --test datasets/n10/test.h5 --test_states datasets/n10/states_test.h5 --out runs/$r --steps $STEPS_K           ${v#*:} "${KX[@]}" 2>&1 | tee -a runs/$r/train_eval.log
         [ "${PIPESTATUS[0]}" -eq 0 ] && notify "$r finished" || fail "$r"
       done ;;
+    H)
+      n10data || { fail "n10 datasets"; continue; }
+      make_data mix datasets/n10mix "$W" || { fail "n10mix datasets"; continue; }
+      EVX=(--block 16 --start 64)
+      for f in tfim xxz heisenberg lr_ising chain chain_dis; do
+        reeval n10_fam_$f n10_fam_${f}_start64 datasets/n10mix/test_$f.h5 "8 16 32 64" "persistence dmd dmd4"
+        reeval n10_mix_roll n10_mix_roll_on_${f}_start64 datasets/n10mix/test_$f.h5 "8 16 32 64" ""
+      done
+      reeval n10_small_roll n10_small_roll_conn_start64 datasets/n10/test.h5 "8 16 32 64" "persistence dmd dmd4"
+      EVX=(--block 16)
+      reeval n10_small_roll n10_small_roll_conn datasets/n10/test.h5 "8 16 32 64" "persistence dmd dmd4"
+      EVX=() ;;
     E)
       gen12 || { fail "n12 datasets"; continue; }
       stage n12_small hpc "$STEPS_E" datasets/n12/test.h5 "8 16 32 64 128" "persistence dmd dmd4" "${RES[@]}" "${SMALL[@]}"         data.train=datasets/n12/train.h5 data.val=datasets/n12/val.h5 data.test=datasets/n12/test.h5 ;;

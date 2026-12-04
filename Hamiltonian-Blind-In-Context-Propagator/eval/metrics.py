@@ -41,14 +41,19 @@ class RelMetrics:
         n = pn.shape[-2]
         mask = ~np.eye(n, dtype=bool)
         N, H = pn.shape[:2]
-        return dict(n=(pn.reshape(N, H, -1), tn.reshape(N, H, -1)),
-                    e=(pe[:, :, mask].reshape(N, H, -1), te[:, :, mask].reshape(N, H, -1)))
+        # d: disconnected part <s_i^a><s_j^b> (product of the single-qubit means, predicted or true);
+        # c: connected correlator <s_i^a s_j^b> - <s_i^a><s_j^b>. edge[..., i, j, 3a+b] = <s_i^a s_j^b>.
+        prod = lambda x: (x[..., :, None, :, None] * x[..., None, :, None, :]).reshape(N, H, n, n, 9)
+        dp, dt = prod(pn.astype(np.float64)), prod(tn.astype(np.float64))
+        fl = lambda x: x[:, :, mask].reshape(N, H, -1)
+        return dict(n=(pn.reshape(N, H, -1), tn.reshape(N, H, -1)), e=(fl(pe), fl(te)),
+                    c=(fl(pe - dp), fl(te - dt)), d=(fl(dp), fl(dt)))
 
     def add(self, pn, tn, pe, te):
         for key, (p, t) in self._flat(pn, tn, pe, te).items():
             p, t = p.astype(np.float64), t.astype(np.float64)
-            acc = dict(amp=(t ** 2).mean(-1) ** 0.5, x=p, y=t, xx=p * p, yy=t * t, xy=p * t)
-            acc = {k: v.sum(axis=0) if k == "amp" else v.sum(axis=(0, 2)) for k, v in acc.items()}
+            acc = dict(amp=(t ** 2).mean(-1) ** 0.5, err=((p - t) ** 2).mean(-1) ** 0.5, x=p, y=t, xx=p * p, yy=t * t, xy=p * t)
+            acc = {k: v.sum(axis=0) if k in ("amp", "err") else v.sum(axis=(0, 2)) for k, v in acc.items()}
             acc["c"] = np.full(p.shape[1], p.shape[0] * p.shape[2], dtype=np.float64)
             acc["N"] = p.shape[0]
             old = self.s.get(key)
@@ -56,8 +61,8 @@ class RelMetrics:
 
     def result(self, rmse_n, rmse_e) -> dict:
         out = {}
-        for key, rmse in (("n", rmse_n), ("e", rmse_e)):
-            a = self.s[key]
+        for key, a in self.s.items():
+            rmse = {"n": rmse_n, "e": rmse_e}.get(key, a["err"] / a["N"])
             amp = a["amp"] / a["N"]
             c = a["c"]
             cov = a["xy"] - a["x"] * a["y"] / c
@@ -67,6 +72,8 @@ class RelMetrics:
             out[f"corr_{key}"] = (cov / np.sqrt(np.maximum(var, 1e-30))).tolist()
         out["k_star_rel"] = k_star(out["rel_rmse_n"], EPS_REL)
         out["k_star_rel_e"] = k_star(out["rel_rmse_e"], EPS_REL)  # correlators: the hard, informative part
+        out["k_star_rel_c"] = k_star(out["rel_rmse_c"], EPS_REL)
+        out["k_star_rel_d"] = k_star(out["rel_rmse_d"], EPS_REL)
         return out
 
 
