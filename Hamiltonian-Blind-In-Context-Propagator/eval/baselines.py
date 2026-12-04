@@ -88,7 +88,7 @@ def _propagate(Hmat, psi, dt, H):
 def oracle_state(attrs, seed, t_abs):
     """True |psi_t> regenerated from the stored seed."""
     tr = simulate(int(attrs["n"]), t_abs + 1, float(attrs["dt"]), str(attrs["family"]), int(seed),
-                  keep_state=True, check=False)
+                  keep_state=True, check=False, init=str(attrs.get("init", "product")))
     return tr.Psi[t_abs], tr.H
 
 
@@ -206,6 +206,7 @@ def dmd_lib(node, edge, H, lam: float = 1e-6, **_):
 
 from eval.hl_fair import hl_fair_fit, hl_fair_o0  # noqa: E402
 from eval.exact_fit import free_h, hl_ls_joint, hl_ls_state  # noqa: E402
+from eval.dlinear import dlinear  # noqa: E402
 
 BASELINES = dict(
     persistence=persistence,
@@ -219,6 +220,7 @@ BASELINES = dict(
     hl_ls_state=hl_ls_state,
     hl_ls_joint=hl_ls_joint,
     free_h=free_h,
+    dlinear=dlinear,
 )
 
 

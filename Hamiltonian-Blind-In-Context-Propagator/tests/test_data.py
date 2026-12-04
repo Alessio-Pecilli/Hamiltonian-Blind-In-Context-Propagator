@@ -142,3 +142,20 @@ def test_split_family(tmp_path):
         idx = np.flatnonzero(f["fam"][()] == b"xxz")
         assert k == len(idx) == len(g["node"]) and set(g["fam"][()]) == {b"xxz"}
         assert np.array_equal(g["edge"][()], f["edge"][()][idx]) and np.array_equal(g["J"][()], f["J"][()][idx])
+
+
+def test_random_pair_state():
+    """Haar two-qubit states on random pairs: normalised, each seed pair pure, each qubit mixed."""
+    from data.physics import random_pair_state
+    n = 6
+    psi = random_pair_state(n, np.random.default_rng(0))
+    perm = np.random.default_rng(0).permutation(n)   # the first draw of the same generator
+    assert np.isclose(np.vdot(psi, psi).real, 1)
+    t = psi.reshape([2] * n)
+    for k in range(0, n, 2):
+        i, j = perm[k], perm[k + 1]
+        m = np.moveaxis(t, (i, j), (0, 1)).reshape(4, -1)
+        rho = m @ m.conj().T
+        assert np.isclose(np.trace(rho @ rho).real, 1)                   # the pair is in a pure state
+        r1 = rho.reshape(2, 2, 2, 2).trace(axis1=1, axis2=3)
+        assert np.trace(r1 @ r1).real < 1 - 1e-6                         # entangled within the pair

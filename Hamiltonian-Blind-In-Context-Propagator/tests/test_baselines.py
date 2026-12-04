@@ -50,3 +50,28 @@ def test_parameter_sets_and_dmd_lib(tmp_path, monkeypatch):
     # the 1- and 2-body observables are not closed across initial states, so even the right operator
     # drifts; only the first step is tight
     assert np.isfinite(pn).all() and np.abs(pn[0] - node[9]).max() < 0.05
+
+
+def test_dlinear_recovers_shared_linear_recurrence(tmp_path, monkeypatch):
+    """Series obeying one channel-shared recurrence (damped cosine, same frequency and decay, any amplitude
+    and phase): the global DLinear fit forecasts them exactly; decomposition = identity when summed."""
+    import torch
+    from eval.dlinear import Stats, decomp_matrix, dlinear, solve
+    L, H = 9, 6
+    D = decomp_matrix(L)
+    assert np.allclose(D[:L] + D[L:], np.eye(L))
+    rng = np.random.default_rng(0)
+    t = np.arange(40)
+    x = lambda a, ph: a * np.exp(-0.05 * t) * np.cos(0.7 * t + ph)
+    st = Stats()
+    st.add(torch.tensor(np.stack([x(*rng.normal(size=2)) for _ in range(30)])), torch.tensor(D), H)
+    W = solve(st.G, st.B, 1e-12).numpy()
+    np.savez(tmp_path / "w.npz", W9=W)
+    monkeypatch.setenv("HBICP_DLINEAR", str(tmp_path / "w.npz"))
+    n = 3   # every observable of a 3-qubit frame follows its own damped cosine
+    M = 3 * n + 9 * n * (n - 1) // 2
+    ser = np.stack([x(*rng.normal(size=2)) for _ in range(M)], 1)            # (40, M)
+    from eval.baselines import unflatten_obs
+    node, edge = unflatten_obs(ser, n)
+    pn, pe = dlinear(node[:L], edge[:L], H)
+    assert np.allclose(pn, node[L: L + H], atol=1e-4) and np.allclose(pe, edge[L: L + H], atol=1e-4)

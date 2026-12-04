@@ -85,6 +85,17 @@ def random_product_state(n: int, rng: np.random.Generator) -> np.ndarray:
     return psi
 
 
+def random_pair_state(n: int, rng: np.random.Generator) -> np.ndarray:
+    """Product of Haar-random two-qubit states on a random perfect matching of the n (even) qubits."""
+    perm = rng.permutation(n)
+    v = rng.normal(size=(n // 2, 4)) + 1j * rng.normal(size=(n // 2, 4))
+    v /= np.linalg.norm(v, axis=1, keepdims=True)
+    psi = np.ones(1, dtype=np.complex128)
+    for p in v:  # qubits in the order perm[0], perm[1], ...: pair k = (perm[2k], perm[2k+1])
+        psi = np.kron(psi, p)
+    return psi.reshape([2] * n).transpose(np.argsort(perm)).reshape(-1)
+
+
 def evolve(H: sp.csr_matrix, psi0: np.ndarray, dt: float, L: int) -> np.ndarray:
     """Return Psi of shape (L, 2^n) with Psi[t] = exp(-i H dt)^t psi0."""
     dim = psi0.shape[0]

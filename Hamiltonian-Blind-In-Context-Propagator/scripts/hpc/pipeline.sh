@@ -59,6 +59,13 @@
 #      six-family model of M on each family's test with every context ending at step 64 (--start 64); (b) the reference
 #      model of S from t = 0 and with --start 64, with the relative error of the connected correlators and of the
 #      product of the means (rel_rmse_c / rel_rmse_d); the --start 64 export also carries example trajectories.
+#   DL global DLinear (eval/dlinear.py, protocol of Perciavalle et al.): one channel-shared linear map from the last T+1
+#      frames to the next 64 on the trend + seasonal split, ridge in closed form on every window of the training file;
+#      fitted on the TFIM (8000 Hamiltonians), on the six families and on the 64 fixed Hamiltonians, tested on the
+#      matching test files (mixed, per family, seen / new Hamiltonians) from t = 0 and with every context ending at 64.
+#   EN the reference model of S on 500 test Hamiltonians of datasets/n10 (same seeds, same H) whose initial states are
+#      products of Haar-random two-qubit states on random pairs (large connected correlators from t = 0): out of
+#      distribution, no training.
 # A fair-HL baseline (CPU) runs in the background next to A/B/C.
 set -o pipefail
 cd "$(dirname "$0")/../.."
@@ -366,6 +373,34 @@ for s in $STAGES; do
       reeval n10_small_roll n10_small_roll_conn_start64 datasets/n10/test.h5 "8 16 32 64" "persistence dmd dmd4"
       EVX=(--block 16)
       reeval n10_small_roll n10_small_roll_conn datasets/n10/test.h5 "8 16 32 64" "persistence dmd dmd4"
+      EVX=() ;;
+    DL)
+      n10data || { fail "n10 datasets"; continue; }
+      make_data mix datasets/n10mix "$W" || { fail "n10mix datasets"; continue; }
+      make_data sets datasets/n10sets "$W" || { fail "n10sets datasets"; continue; }
+      for d in n10 n10mix n10sets; do
+        [ -f datasets/$d/dlinear.npz ] || { python -m eval.dlinear --train datasets/$d/train.h5 --val datasets/$d/val.h5 --T 8 16 32 64           --out datasets/$d/dlinear_tmp.npz 2>&1 | tee -a logs/dlinear_$d.log && mv datasets/$d/dlinear_tmp.npz datasets/$d/dlinear.npz; }
+      done
+      for st in 0 64; do
+        sfx=""; EVX=(); [ $st = 0 ] || { sfx=_start$st; EVX=(--start $st); }
+        [ -f datasets/n10/dlinear.npz ] && { export HBICP_DLINEAR=$PWD/datasets/n10/dlinear.npz; bline n10_dlinear$sfx datasets/n10/test.h5 "8 16 32 64" "dlinear"; } || fail "dlinear n10"
+        if [ -f datasets/n10mix/dlinear.npz ]; then
+          export HBICP_DLINEAR=$PWD/datasets/n10mix/dlinear.npz
+          bline n10mix_dlinear$sfx datasets/n10mix/test.h5 "8 16 32 64" "dlinear"
+          for f in tfim xxz heisenberg lr_ising chain chain_dis; do bline n10mix_dlinear_$f$sfx datasets/n10mix/test_$f.h5 "8 16 32 64" "dlinear"; done
+        else fail "dlinear n10mix"; fi
+        if [ -f datasets/n10sets/dlinear.npz ]; then
+          export HBICP_DLINEAR=$PWD/datasets/n10sets/dlinear.npz
+          bline n10sets_dlinear$sfx datasets/n10sets/test.h5 "8 16 32 64" "dlinear"
+          bline n10sets_dlinear_seen$sfx datasets/n10sets/test_seen.h5 "8 16 32 64" "dlinear"
+        else fail "dlinear n10sets"; fi
+      done
+      EVX=() ;;
+    EN)
+      n10data || { fail "n10 datasets"; continue; }
+      [ -f datasets/n10pairs/.ok ] || { python -m data.generate --n 10 --ntraj 500 --L_traj 192 --seed 13 --init pairs --workers "$W"         --out datasets/n10pairs/test.h5 && touch datasets/n10pairs/.ok; } || { fail "pairs data"; continue; }
+      EVX=(--block 16)
+      reeval n10_small_roll n10_small_roll_on_pairs datasets/n10pairs/test.h5 "8 16 32 64" "persistence dmd dmd4"
       EVX=() ;;
     E)
       gen12 || { fail "n12 datasets"; continue; }

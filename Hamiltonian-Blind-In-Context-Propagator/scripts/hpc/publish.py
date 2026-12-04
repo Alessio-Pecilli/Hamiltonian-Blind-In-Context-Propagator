@@ -151,6 +151,32 @@ for sfx, where, ex in (("", "contesto che parte da t = 0", []),
                  "prodotto delle medie <s_i><s_j>. Si scelgono con i pulsanti 'connessi relativo' e 'prodotto delle medie relativo'."
                  + (" L'export contiene anche quattro traiettorie d'esempio con contesti di 16 e 32 passi che finiscono al passo 64 (per le figure)." if ex else "")))
     extra[f"n10_small_roll_conn{sfx}"] = dict(BIG, data="datasets/n10/test.h5", block=16, ckpt="runs/n10_small_roll/last.pt", args=ex)
+DLN = "Il DLinear globale, come nel lavoro di Perciavalle et al.: un'unica mappa lineare dagli ultimi T + 1 valori ai 64 successivi, uguale per tutte le osservabili, sulla scomposizione tendenza + resto di DLinear, stimata una volta sola (regressione ridge in forma chiusa) su tutte le finestre di tutte le traiettorie di training; in test non si adatta al contesto. "
+for sfx, where, conn in (("", "contesto da t = 0", "n10_small_roll_conn"), ("_start64", "previsione sempre dal passo 64", "n10_small_roll_conn_start64")):
+    jobs.append((f"n10_dlinear{sfx}", [("n10_small_roll", conn, "rete di riferimento", False), ("hl_fair_dlinear", f"n10_dlinear{sfx}", "DLinear globale", False)],
+                 f"n10: DLinear globale addestrato su tutte le traiettorie contro la rete, TFIM, {where} (HPC)",
+                 DLN + "Qui addestrato sulle 8000 traiettorie TFIM del modello di riferimento e confrontato con la rete e con DMD sullo stesso test (500 hamiltoniane nuove)."))
+    extra[f"n10_dlinear{sfx}"] = dict(base=["persistence", "dmd", "dlinear"], data="datasets/n10/test.h5", block=16, ckpt="runs/n10_small_roll/last.pt",
+                                      env=dict(HBICP_DLINEAR=os.path.abspath("datasets/n10/dlinear.npz")))
+    jobs.append((f"n10mix_dlinear{sfx}", [("hl_fair_dlinear", f"n10mix_dlinear{sfx}", "DLinear, test misto", False)]
+                 + [("hl_fair_dlinear", f"n10mix_dlinear_{f}{sfx}", f"DLinear, {d}", False) for f, d in FAMS.items()]
+                 + [("n10_mix_roll", f"n10_mix_roll_on_{f}{sfx}", f"rete su 6 famiglie, {d}", True) for f, d in FAMS.items()],
+                 f"n10: DLinear globale sulle sei famiglie, per famiglia, {where} (HPC)",
+                 DLN + "Qui addestrato sulle 12000 traiettorie delle sei famiglie e valutato sul test misto e su ciascuna famiglia; per confronto la rete addestrata sulle sei famiglie, sulle stesse famiglie."))
+    extra[f"n10mix_dlinear{sfx}"] = dict(base=["persistence", "dmd", "dlinear"], data="datasets/n10mix/test.h5", block=16, ckpt="runs/n10_mix_roll/last.pt",
+                                         env=dict(HBICP_DLINEAR=os.path.abspath("datasets/n10mix/dlinear.npz")))
+jobs.append(("n10sets_dlinear", [("hl_fair_dlinear", "n10sets_dlinear", "DLinear, hamiltoniane nuove", False), ("hl_fair_dlinear", "n10sets_dlinear_seen", "DLinear, hamiltoniane viste", False),
+                                 ("n10_sets_roll", "n10_sets_roll", "rete, hamiltoniane nuove", True), ("n10_sets_roll", "n10_sets_roll_seen", "rete, hamiltoniane viste", True)],
+             "n10: DLinear globale addestrato su 64 hamiltoniane fisse, test su hamiltoniane viste e nuove (HPC)",
+             DLN + "Qui addestrato sulle 8000 traiettorie di 64 hamiltoniane fisse (125 stati iniziali ciascuna), il caso del lavoro di Perciavalle et al., e valutato su stati nuovi delle stesse 64 hamiltoniane e su 20 hamiltoniane nuove; per confronto la rete addestrata sugli stessi dati. Contesto da t = 0."))
+extra["n10sets_dlinear"] = dict(base=["persistence", "dmd", "dlinear"], data="datasets/n10sets/test.h5", block=16, ckpt="runs/n10_sets_roll/last.pt",
+                                env=dict(HBICP_DLINEAR=os.path.abspath("datasets/n10sets/dlinear.npz")))
+jobs.append(("n10_small_roll_on_pairs", [("n10_small_roll", "n10_small_roll_on_pairs", "rete di riferimento, stati a coppie", False)],
+             "n10: stati iniziali entangled a coppie, rete addestrata su stati prodotto (HPC)",
+             "Le stesse 500 hamiltoniane del test principale, ma lo stato iniziale e un prodotto di stati casuali (Haar) di due qubit su coppie scelte a caso, anche lontane: "
+             "i correlatori connessi sono grandi fin dall'inizio. La rete e quella di riferimento, addestrata solo su stati prodotto a un qubit: e un test fuori distribuzione, senza nuovo training. "
+             "Errore relativo anche sulla parte connessa e sul prodotto delle medie."))
+extra["n10_small_roll_on_pairs"] = dict(BIG, data="datasets/n10pairs/test.h5", block=16, ckpt="runs/n10_small_roll/last.pt")
 os.environ.setdefault("HBICP_DMD_LIB", os.path.abspath("datasets/n10sets/dmd_lib.npy"))
 for name, keep, label, notes in jobs:
     marker = f"results/{name}/.published"
@@ -168,7 +194,7 @@ for name, keep, label, notes in jobs:
         if model_only: res = {m: v for m, v in res.items() if m.startswith("model")}
         json.dump(res, open(f"stage_publish/results/{show}/results.json", "w"))
     if not OFFLINE: run(["git", "pull", "--rebase", "-q"])
-    r = subprocess.run([sys.executable, "-m", "tools.publish_dashboard", "--label", label, "--notes", notes, "--runs", "stage_publish/runs",
+    r = subprocess.run(env=dict(os.environ, **extra[name].get("env", {})), args=[sys.executable, "-m", "tools.publish_dashboard", "--label", label, "--notes", notes, "--runs", "stage_publish/runs",
         "--results", "stage_publish/results", "--data", extra[name]["data"], "--ckpt", extra[name].get("ckpt", f"runs/{name}/last.pt"), "--baselines", *extra[name]["base"],
         "--T", "32", "--horizon", "64", "--sample", "0", "--keep", "100", *(["--no-push"] if OFFLINE else []), *(["--block", str(extra[name]["block"])] if "block" in extra[name] else []), *extra[name].get("args", [])])
     if r.returncode == 0: open(marker, "w").close()

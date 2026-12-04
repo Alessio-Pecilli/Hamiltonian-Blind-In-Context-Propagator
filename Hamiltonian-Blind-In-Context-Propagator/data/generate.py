@@ -126,13 +126,14 @@ class Trajectory:
 
 
 def simulate(n: int, L: int, dt: float, family: str, seed: int, keep_state: bool = False,
-             check: bool = True, sys_seed: int | None = None) -> Trajectory:
+             check: bool = True, sys_seed: int | None = None, init: str = "product") -> Trajectory:
     """Deterministic in `seed`: regenerates the same trajectory bit-for-bit.
-    sys_seed: draw the Hamiltonian from its own seed (shared by all trajectories of a parameter set)."""
+    sys_seed: draw the Hamiltonian from its own seed (shared by all trajectories of a parameter set).
+    init: product (random single-qubit states) or pairs (Haar two-qubit states on random pairs); same seed = same H."""
     rng = np.random.default_rng(int(seed))
     rng_sys = rng if sys_seed is None else np.random.default_rng(int(sys_seed))
     terms, J, h, adj = sample_system(n, family, rng_sys)
-    psi0 = physics.random_product_state(n, rng)
+    psi0 = (physics.random_pair_state if init == "pairs" else physics.random_product_state)(n, rng)
     H = physics.build_hamiltonian(n, terms)
     Psi = physics.evolve(H, psi0, dt, L)
     if check:
@@ -155,8 +156,8 @@ def traj_seed(base_seed: int, idx: int) -> int:
 
 
 def _worker(args):
-    n, L, dt, family, seed, sys_seed = args
-    return simulate(n, L, dt, family, seed, sys_seed=sys_seed)
+    n, L, dt, family, seed, sys_seed, init = args
+    return simulate(n, L, dt, family, seed, sys_seed=sys_seed, init=init)
 
 
 # ----------------------------------------------------------------------------------------
@@ -164,7 +165,7 @@ def _worker(args):
 # ----------------------------------------------------------------------------------------
 def generate_file(out: str, n: int, ntraj: int, L: int, dt: float, family: str, seed: int,
                   workers: int = 1, verbose: bool = True, n_sets: int = 0, set_seed: int = 0,
-                  mix: tuple[str, ...] = FAMILIES) -> None:
+                  mix: tuple[str, ...] = FAMILIES, init: str = "product") -> None:
     """n_sets > 0: trajectory k uses parameter set k % n_sets (Hamiltonian from traj_seed(set_seed, set),
     new random initial state each time); same set_seed and n_sets = same Hamiltonians.
     family = "mix": trajectory k (parameter set i when n_sets > 0) takes family mix[k % len(mix)]; the
@@ -173,11 +174,11 @@ def generate_file(out: str, n: int, ntraj: int, L: int, dt: float, family: str, 
     seeds = [traj_seed(seed, k) for k in range(ntraj)]
     sets = [k % n_sets if n_sets else -1 for k in range(ntraj)]
     fams = [mix[(i if n_sets else k) % len(mix)] if family == MIX else family for k, i in enumerate(sets)]
-    jobs = [(n, L, dt, fm, s, traj_seed(set_seed, i) if n_sets else None) for fm, s, i in zip(fams, seeds, sets)]
+    jobs = [(n, L, dt, fm, s, traj_seed(set_seed, i) if n_sets else None, init) for fm, s, i in zip(fams, seeds, sets)]
     t0 = time.time()
     with h5py.File(out, "w") as f:
         f.attrs.update(dict(n=n, L_traj=L, dt=dt, family=family, base_seed=seed, ntraj=ntraj,
-                            n_sets=n_sets, set_seed=set_seed, spec="propagator_spec v0.1",
+                            n_sets=n_sets, set_seed=set_seed, spec="propagator_spec v0.1", init=init,
                             families=",".join(mix) if family == MIX else family))
         f.create_dataset("set_id", data=np.array(sets, "i4"))
         f.create_dataset("fam", data=np.array(fams, "S16"))
@@ -217,9 +218,10 @@ def main():
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--n_sets", type=int, default=0, help="> 0: that many fixed Hamiltonians, many initial states each")
     p.add_argument("--set_seed", type=int, default=0, help="seed of the parameter sets (reuse it for a seen-parameters test)")
+    p.add_argument("--init", default="product", choices=("product", "pairs"), help="initial states (see simulate)")
     a = p.parse_args()
     generate_file(a.out, a.n, a.ntraj, a.L_traj, a.dt, a.family, a.seed, a.workers, n_sets=a.n_sets, set_seed=a.set_seed,
-                  mix=tuple(a.mix))
+                  mix=tuple(a.mix), init=a.init)
 
 
 if __name__ == "__main__":
