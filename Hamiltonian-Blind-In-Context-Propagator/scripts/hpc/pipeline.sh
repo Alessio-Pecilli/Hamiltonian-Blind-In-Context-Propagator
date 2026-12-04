@@ -63,9 +63,17 @@
 #      frames to the next 64 on the trend + seasonal split, ridge in closed form on every window of the training file;
 #      fitted on the TFIM (8000 Hamiltonians), on the six families and on the 64 fixed Hamiltonians, tested on the
 #      matching test files (mixed, per family, seen / new Hamiltonians) from t = 0 and with every context ending at 64.
+#      Plus the in-context AR(p) with coefficients shared by every channel (eval/baselines.py: ar_shared, no training,
+#      p = T/4, T/2, T, and T/2 on the centred data) on the TFIM and the mixed test.
 #   EN the reference model of S on 500 test Hamiltonians of datasets/n10 (same seeds, same H) whose initial states are
 #      products of Haar-random two-qubit states on random pairs (large connected correlators from t = 0): out of
 #      distribution, no training.
+#   DD / DS / DN  dissipative dynamics (data/lindblad.py): the Hamiltonians and initial states of datasets/n10 (same seeds)
+#      plus amplitude damping and dephasing on every qubit, rates drawn per trajectory (density matrix on the GPU).
+#      DD: data only. DS: n10_diss_S, the recipe of S (correlators weighted 1, as n10_small_roll) with the non-Hermitian
+#      part S of the latent generator on (model.use_S=true); DN: n10_diss_noS, the same with use_S=false (control).
+#      Tested from t = 0 and with every context ending at 64 (T <= 64) against DMD; DS also evaluates the closed-system
+#      model of S on the same test. DS and DN can run in parallel once DD is done.
 # A fair-HL baseline (CPU) runs in the background next to A/B/C.
 set -o pipefail
 cd "$(dirname "$0")/../.."
@@ -383,6 +391,8 @@ for s in $STAGES; do
       done
       for st in 0 64; do
         sfx=""; EVX=(); [ $st = 0 ] || { sfx=_start$st; EVX=(--start $st); }
+        bline n10_arshare$sfx datasets/n10/test.h5 "8 16 32 64" "ar_q ar_h ar_f ar_hc"
+        bline n10mix_arshare$sfx datasets/n10mix/test.h5 "8 16 32 64" "ar_q ar_h ar_f ar_hc"
         [ -f datasets/n10/dlinear.npz ] && { export HBICP_DLINEAR=$PWD/datasets/n10/dlinear.npz; bline n10_dlinear$sfx datasets/n10/test.h5 "8 16 32 64" "dlinear"; } || fail "dlinear n10"
         if [ -f datasets/n10mix/dlinear.npz ]; then
           export HBICP_DLINEAR=$PWD/datasets/n10mix/dlinear.npz
@@ -401,6 +411,24 @@ for s in $STAGES; do
       [ -f datasets/n10pairs/.ok ] || { python -m data.generate --n 10 --ntraj 500 --L_traj 192 --seed 13 --init pairs --workers "$W"         --out datasets/n10pairs/test.h5 && touch datasets/n10pairs/.ok; } || { fail "pairs data"; continue; }
       EVX=(--block 16)
       reeval n10_small_roll n10_small_roll_on_pairs datasets/n10pairs/test.h5 "8 16 32 64" "persistence dmd dmd4"
+      EVX=() ;;
+    DD)
+      for sp in train:8000:161:11 val:500:161:12 test:500:192:13; do IFS=: read f N Lt sd <<< "$sp"
+        o=datasets/n10diss/$f.h5
+        [ -f $o ] || { python -m data.lindblad --n 10 --ntraj $N --L_traj $Lt --seed $sd $DISS_ARGS --out $o.tmp && mv $o.tmp $o; } || { fail "diss data $f"; continue 2; }
+      done ;;
+    DS|DN)
+      [ -f datasets/n10diss/test.h5 ] || { fail "$s needs the data of DD"; continue; }
+      [ $s = DS ] && v=S || v=noS
+      DDS=(data.train=datasets/n10diss/train.h5 data.val=datasets/n10diss/val.h5 data.test=datasets/n10diss/test.h5)
+      EVX=(--block 16)
+      stage n10_diss_$v hpc "$STEPS_S" datasets/n10diss/test.h5 "8 16 32 64" "persistence dmd dmd4" "${RES[@]}" "${SMALL[@]}"         train.H=16 train.rollout_blocks=4 train.T_max=96 loss.w_edge=1 model.use_S=$([ $v = S ] && echo true || echo false) "${DDS[@]}"
+      EVX=(--block 16 --start 64)
+      [ -f runs/n10_diss_$v/last.pt ] && reeval n10_diss_$v n10_diss_${v}_start64 datasets/n10diss/test.h5 "8 16 32 64" "persistence dmd dmd4"
+      if [ $s = DS ]; then
+        EVX=(--block 16); reeval n10_small_roll n10_small_roll_on_diss datasets/n10diss/test.h5 "8 16 32 64" ""
+        EVX=(--block 16 --start 64); reeval n10_small_roll n10_small_roll_on_diss_start64 datasets/n10diss/test.h5 "8 16 32 64" ""
+      fi
       EVX=() ;;
     E)
       gen12 || { fail "n12 datasets"; continue; }

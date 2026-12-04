@@ -76,6 +76,29 @@ def ridge_dmd(node, edge, H, w: int = 1, lam: float = 1e-3, **_):
     return pn.astype(np.float32), pe.astype(np.float32)
 
 
+def ar_shared(node, edge, H, frac: float = 1.0, center: bool = False, lam: float = 1e-6, **_):
+    """In-context AR(p) with coefficients shared by every channel: o_{t+1}[c] = sum_l a_l o_{t-l}[c], l < p,
+    a in R^p by ridge on all M x (T - p + 1) equations of the context, then iterated. p = max(1, round(frac T)).
+    For a fixed H the expectation values obey such a recurrence, with coefficients set by the spectrum only.
+    center: on the deviations from the context mean of each channel (added back)."""
+    n = node.shape[1]
+    o = flatten_obs(node, edge).astype(np.float64)          # (T+1, M)
+    T = len(o) - 1
+    p = max(1, int(round(frac * T)))
+    mu = o.mean(0) if center else 0.0
+    x = o - mu
+    X = np.stack([x[p - 1 - l: T - l] for l in range(p)], -1).reshape(-1, p)   # row (t, c): x[t-1-l, c], t = p..T
+    G = X.T @ X
+    a = np.linalg.solve(G + lam * np.trace(G) / p * np.eye(p), X.T @ x[p:].reshape(-1))
+    hist, preds = x[::-1][:p].copy(), []                    # hist[l] = x[T - l]
+    for _ in range(H):
+        nxt = a @ hist
+        preds.append(nxt)
+        hist = np.concatenate([nxt[None], hist[:-1]])
+    pn, pe = unflatten_obs(np.stack(preds) + mu, n)
+    return pn.astype(np.float32), pe.astype(np.float32)
+
+
 # ----------------------------------------------------------------------------------------
 # 3. oracle and 4. HL + oracle state
 # ----------------------------------------------------------------------------------------
@@ -221,6 +244,10 @@ BASELINES = dict(
     hl_ls_joint=hl_ls_joint,
     free_h=free_h,
     dlinear=dlinear,
+    ar_q=lambda *a, **k: ar_shared(*a, frac=0.25, **k),
+    ar_h=lambda *a, **k: ar_shared(*a, frac=0.5, **k),
+    ar_f=lambda *a, **k: ar_shared(*a, frac=1.0, **k),
+    ar_hc=lambda *a, **k: ar_shared(*a, frac=0.5, center=True, **k),
 )
 
 

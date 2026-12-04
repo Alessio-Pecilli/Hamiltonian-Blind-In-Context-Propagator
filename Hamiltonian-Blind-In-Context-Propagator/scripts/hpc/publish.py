@@ -143,7 +143,7 @@ for fam, desc in FAMS.items():
                  "che finiscono al passo 64: contesto e previsione restano nei tempi visti in training. La traiettoria di esempio parte invece da t = 0."))
     extra[f"n10_fam_{fam}_start64"] = dict(base=["persistence", "dmd", "dmd4"], block=16, data=f"datasets/n10mix/test_{fam}.h5", ckpt=f"runs/n10_fam_{fam}/last.pt")
 for sfx, where, ex in (("", "contesto che parte da t = 0", []),
-                       ("_start64", "tutti i contesti che finiscono al passo 64", ["--examples", "0", "1", "2", "3", "--examples-start", "64"])):
+                       ("_start64", "tutti i contesti che finiscono al passo 64", [])):
     jobs.append((f"n10_small_roll_conn{sfx}", [("n10_small_roll", f"n10_small_roll_conn{sfx}", "rete di riferimento", False)],
                  f"n10: correlatori connessi e prodotto delle medie, {where} (HPC)",
                  "Il modello di riferimento (roll out a blocchi da 16) con contesti di 8, 16, 32 e 64 passi. Oltre all'errore sulle medie e sui correlatori, "
@@ -152,13 +152,16 @@ for sfx, where, ex in (("", "contesto che parte da t = 0", []),
                  + (" L'export contiene anche quattro traiettorie d'esempio con contesti di 16 e 32 passi che finiscono al passo 64 (per le figure)." if ex else "")))
     extra[f"n10_small_roll_conn{sfx}"] = dict(BIG, data="datasets/n10/test.h5", block=16, ckpt="runs/n10_small_roll/last.pt", args=ex)
 DLN = "Il DLinear globale, come nel lavoro di Perciavalle et al.: un'unica mappa lineare dagli ultimi T + 1 valori ai 64 successivi, uguale per tutte le osservabili, sulla scomposizione tendenza + resto di DLinear, stimata una volta sola (regressione ridge in forma chiusa) su tutte le finestre di tutte le traiettorie di training; in test non si adatta al contesto. "
+ARN = ("AR in contesto: o_{t+1} = somma su l < p di a_l o_{t-l}, con gli stessi p coefficienti per tutte le 435 osservabili, stimati con la ridge sul solo contesto di ogni traiettoria e poi iterati "
+       "(la forma esatta per una hamiltoniana fissa, con coefficienti dati dallo spettro). p = T/4, T/2, T, e T/2 sui dati centrati sulla media del contesto. ")
 for sfx, where, conn in (("", "contesto da t = 0", "n10_small_roll_conn"), ("_start64", "previsione sempre dal passo 64", "n10_small_roll_conn_start64")):
-    jobs.append((f"n10_dlinear{sfx}", [("n10_small_roll", conn, "rete di riferimento", False), ("hl_fair_dlinear", f"n10_dlinear{sfx}", "DLinear globale", False)],
-                 f"n10: DLinear globale addestrato su tutte le traiettorie contro la rete, TFIM, {where} (HPC)",
-                 DLN + "Qui addestrato sulle 8000 traiettorie TFIM del modello di riferimento e confrontato con la rete e con DMD sullo stesso test (500 hamiltoniane nuove)."))
+    jobs.append((f"n10_dlinear{sfx}", [("n10_small_roll", conn, "rete di riferimento", False), ("hl_fair_dlinear", f"n10_dlinear{sfx}", "DLinear globale", False),
+                                       ("hl_fair_ar", f"n10_arshare{sfx}", "AR in contesto", False)],
+                 f"n10: DLinear globale e AR in contesto con coefficienti comuni, contro la rete, TFIM, {where} (HPC)",
+                 DLN + "Qui addestrato sulle 8000 traiettorie TFIM del modello di riferimento e confrontato con la rete e con DMD sullo stesso test (500 hamiltoniane nuove). " + ARN))
     extra[f"n10_dlinear{sfx}"] = dict(base=["persistence", "dmd", "dlinear"], data="datasets/n10/test.h5", block=16, ckpt="runs/n10_small_roll/last.pt",
                                       env=dict(HBICP_DLINEAR=os.path.abspath("datasets/n10/dlinear.npz")))
-    jobs.append((f"n10mix_dlinear{sfx}", [("hl_fair_dlinear", f"n10mix_dlinear{sfx}", "DLinear, test misto", False)]
+    jobs.append((f"n10mix_dlinear{sfx}", [("hl_fair_dlinear", f"n10mix_dlinear{sfx}", "DLinear, test misto", False), ("hl_fair_ar", f"n10mix_arshare{sfx}", "AR in contesto, test misto", False)]
                  + [("hl_fair_dlinear", f"n10mix_dlinear_{f}{sfx}", f"DLinear, {d}", False) for f, d in FAMS.items()]
                  + [("n10_mix_roll", f"n10_mix_roll_on_{f}{sfx}", f"rete su 6 famiglie, {d}", True) for f, d in FAMS.items()],
                  f"n10: DLinear globale sulle sei famiglie, per famiglia, {where} (HPC)",

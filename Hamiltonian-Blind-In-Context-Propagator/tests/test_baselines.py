@@ -75,3 +75,18 @@ def test_dlinear_recovers_shared_linear_recurrence(tmp_path, monkeypatch):
     node, edge = unflatten_obs(ser, n)
     pn, pe = dlinear(node[:L], edge[:L], H)
     assert np.allclose(pn, node[L: L + H], atol=1e-4) and np.allclose(pe, edge[L: L + H], atol=1e-4)
+
+
+def test_ar_shared_recovers_shared_recurrence():
+    """Every channel a damped cosine with the same frequency and decay (any amplitude and phase): the shared
+    AR(p >= 2) fitted on the context alone forecasts them exactly, centred or not."""
+    from eval.baselines import ar_shared, unflatten_obs
+    rng = np.random.default_rng(1)
+    n, T, H = 3, 16, 10
+    M = 3 * n + 9 * n * (n - 1) // 2
+    t = np.arange(T + 1 + H)[:, None]
+    a, ph = rng.normal(size=M), rng.normal(size=M)
+    node, edge = unflatten_obs(a * np.exp(-0.05 * t) * np.cos(0.7 * t + ph), n)
+    for frac, center in ((0.25, False), (0.5, False), (1.0, False)):
+        pn, pe = ar_shared(node[: T + 1], edge[: T + 1], H, frac=frac, center=center, lam=1e-12)
+        assert np.allclose(pn, node[T + 1:], atol=1e-4) and np.allclose(pe, edge[T + 1:], atol=1e-4), frac
