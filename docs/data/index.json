@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261204-191109_n10-dlinear-globale-sulle-sei-famiglie-per-famiglia-previsione-sempre-dal-passo-64-hpc.json",
+  "latest": "runs/20261204-191116_n10-dlinear-globale-addestrato-su-64-hamiltoniane-fisse-test-su-hamiltoniane-viste-e-nuove-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261204-191116_n10-dlinear-globale-addestrato-su-64-hamiltoniane-fisse-test-su-hamiltoniane-viste-e-nuove-hpc.json",
+      "label": "n10: DLinear globale addestrato su 64 hamiltoniane fisse, test su hamiltoniane viste e nuove (HPC)",
+      "generated_at": "2026-12-04T19:11:16",
+      "git_commit": "76d0db377b092bb2b7ca46a07e95d5c3760f81d3",
+      "notes": "Il DLinear globale, come nel lavoro di Perciavalle et al.: un'unica mappa lineare dagli ultimi T + 1 valori ai 64 successivi, uguale per tutte le osservabili, sulla scomposizione tendenza + resto di DLinear, stimata una volta sola (regressione ridge in forma chiusa) su tutte le finestre di tutte le traiettorie di training; in test non si adatta al contesto. Qui addestrato sulle 8000 traiettorie di 64 hamiltoniane fisse (125 stati iniziali ciascuna), il caso del lavoro di Perciavalle et al., e valutato su stati nuovi delle stesse 64 hamiltoniane e su 20 hamiltoniane nuove; per confronto la rete addestrata sugli stessi dati. Contesto da t = 0."
+    },
     {
       "file": "runs/20261204-191109_n10-dlinear-globale-sulle-sei-famiglie-per-famiglia-previsione-sempre-dal-passo-64-hpc.json",
       "label": "n10: DLinear globale sulle sei famiglie, per famiglia, previsione sempre dal passo 64 (HPC)",
