@@ -74,6 +74,10 @@
 #      part S of the latent generator on (model.use_S=true); DN: n10_diss_noS, the same with use_S=false (control).
 #      Tested from t = 0 and with every context ending at 64 (T <= 64) against DMD; DS also evaluates the closed-system
 #      model of S on the same test. DS and DN can run in parallel once DD is done.
+#   SR<k> / SM<k>  more seeds (k = 1, 2, ...): the reference model of S (correlators weighted 1, as n10_small_roll) and
+#      the six-family model of M retrained with train.seed = k, same data and steps: n10_small_roll_seed<k> on the TFIM test
+#      (from t = 0 and with every context ending at 64), n10_mix_roll_seed<k> on the mixed test and on each family's test;
+#      T <= 64, model only (the baselines are those of the seed-0 runs). One job per stage, in parallel.
 # A fair-HL baseline (CPU) runs in the background next to A/B/C.
 set -o pipefail
 cd "$(dirname "$0")/../.."
@@ -428,6 +432,23 @@ for s in $STAGES; do
       if [ $s = DS ]; then
         EVX=(--block 16); reeval n10_small_roll n10_small_roll_on_diss datasets/n10diss/test.h5 "8 16 32 64" ""
         EVX=(--block 16 --start 64); reeval n10_small_roll n10_small_roll_on_diss_start64 datasets/n10diss/test.h5 "8 16 32 64" ""
+      fi
+      EVX=() ;;
+    SR[0-9]|SM[0-9])
+      sd=${s:2}; n10data || { fail "n10 datasets"; continue; }
+      EVX=(--block 16)
+      if [ ${s:1:1} = R ]; then
+        r=n10_small_roll_seed$sd
+        stage $r hpc "$STEPS_S" datasets/n10/test.h5 "8 16 32 64" "" "${RES[@]}" "${SMALL[@]}" \
+          train.H=16 train.rollout_blocks=4 train.T_max=96 loss.w_edge=1 train.seed=$sd
+        EVX=(--block 16 --start 64); [ -f runs/$r/last.pt ] && reeval $r ${r}_start64 datasets/n10/test.h5 "8 16 32 64" ""
+      else
+        make_data mix datasets/n10mix "$W" || { fail "n10mix datasets"; continue; }
+        r=n10_mix_roll_seed$sd
+        stage $r hpc "$STEPS_M" datasets/n10mix/test.h5 "8 16 32 64" "" "${RES[@]}" "${SMALL[@]}" \
+          train.H=16 train.rollout_blocks=4 train.T_max=96 loss.w_edge=4 train.seed=$sd \
+          data.train=datasets/n10mix/train.h5 data.val=datasets/n10mix/val.h5 data.test=datasets/n10mix/test.h5
+        [ -f runs/$r/last.pt ] && for f in tfim xxz heisenberg lr_ising chain chain_dis; do reeval $r ${r}_on_$f datasets/n10mix/test_$f.h5 "8 16 32 64" ""; done
       fi
       EVX=() ;;
     E)

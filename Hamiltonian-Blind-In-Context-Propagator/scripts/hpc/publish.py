@@ -189,6 +189,16 @@ for sfx, where in (("", "contesto da t = 0"), ("_start64", "previsione sempre da
                  "Rete con la parte non hermitiana S del generatore latente attiva, la stessa rete senza S, e la rete di riferimento addestrata sui sistemi chiusi; "
                  "stessa ricetta del modello di riferimento (8000 traiettorie, 40000 passi). Contesti di 8, 16, 32 e 64 passi."))
     extra[f"n10_diss_S{sfx}"] = dict(BIG, data="datasets/n10diss/test.h5", block=16, ckpt="runs/n10_diss_S/last.pt")
+SEEDN = ("Stessa ricetta, stessi dati e stesso numero di passi; cambia solo il seed (inizializzazione dei pesi e ordine delle finestre di training). "
+         "Serve a vedere quanto variano i risultati da un training all'altro. Contesti di 8, 16, 32 e 64 passi; le baseline sono quelle del seed 0.")
+for sfx, where, s0 in (("", "contesto da t = 0", "n10_small_roll_conn"), ("_start64", "previsione sempre dal passo 64", "n10_small_roll_conn_start64")):
+    jobs.append((f"n10_small_roll_seed2{sfx}", [("n10_small_roll", s0, "seed 0 (riferimento)", False)]
+                 + [(f"n10_small_roll_seed{k}", f"n10_small_roll_seed{k}{sfx}", f"seed {k}", True) for k in (1, 2)],
+                 f"n10: rete di riferimento addestrata con tre seed diversi, TFIM, {where} (HPC)", "La rete di riferimento (TFIM, 8000 hamiltoniane). " + SEEDN))
+    extra[f"n10_small_roll_seed2{sfx}"] = dict(BIG, data="datasets/n10/test.h5", block=16, ckpt="runs/n10_small_roll_seed2/last.pt")
+jobs.append(("n10_mix_roll_seed2", [("n10_mix_roll", "n10_mix_roll", "seed 0", False)] + [(f"n10_mix_roll_seed{k}", f"n10_mix_roll_seed{k}", f"seed {k}", True) for k in (1, 2)],
+             "n10: rete su sei famiglie addestrata con tre seed diversi, test misto, contesto da t = 0 (HPC)", "La rete addestrata sulle sei famiglie (12000 hamiltoniane). " + SEEDN))
+extra["n10_mix_roll_seed2"] = dict(MIXB, data="datasets/n10mix/test.h5", ckpt="runs/n10_mix_roll_seed2/last.pt")
 os.environ.setdefault("HBICP_DMD_LIB", os.path.abspath("datasets/n10sets/dmd_lib.npy"))
 for name, keep, label, notes in jobs:
     marker = f"results/{name}/.published"
