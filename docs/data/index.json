@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261204-182930_n10-modello-di-una-famiglia-contro-modello-su-6-previsione-sempre-dal-passo-64-test-su-heisenberg-disordinato-hpc.json",
+  "latest": "runs/20261204-182937_n10-modello-di-una-famiglia-contro-modello-su-6-previsione-sempre-dal-passo-64-test-su-ising-a-lungo-raggio-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261204-182937_n10-modello-di-una-famiglia-contro-modello-su-6-previsione-sempre-dal-passo-64-test-su-ising-a-lungo-raggio-hpc.json",
+      "label": "n10: modello di una famiglia contro modello su 6, previsione sempre dal passo 64, test su Ising a lungo raggio (HPC)",
+      "generated_at": "2026-12-04T18:29:37",
+      "git_commit": "e6f91f2cfbc6d75b12687d4129cca17bd6a6ee33",
+      "notes": "Come la voce del modello di una sola famiglia contro il modello su 6 famiglie, ma con tutti i contesti (8, 16, 32 e 64 passi) che finiscono al passo 64: contesto e previsione restano nei tempi visti in training. La traiettoria di esempio parte invece da t = 0."
+    },
     {
       "file": "runs/20261204-182930_n10-modello-di-una-famiglia-contro-modello-su-6-previsione-sempre-dal-passo-64-test-su-heisenberg-disordinato-hpc.json",
       "label": "n10: modello di una famiglia contro modello su 6, previsione sempre dal passo 64, test su Heisenberg disordinato (HPC)",
