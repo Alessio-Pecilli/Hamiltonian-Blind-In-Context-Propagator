@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261204-182958_n10-correlatori-connessi-e-prodotto-delle-medie-contesto-che-parte-da-t-0-hpc.json",
+  "latest": "runs/20261204-183004_n10-correlatori-connessi-e-prodotto-delle-medie-tutti-i-contesti-che-finiscono-al-passo-64-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261204-183004_n10-correlatori-connessi-e-prodotto-delle-medie-tutti-i-contesti-che-finiscono-al-passo-64-hpc.json",
+      "label": "n10: correlatori connessi e prodotto delle medie, tutti i contesti che finiscono al passo 64 (HPC)",
+      "generated_at": "2026-12-04T18:30:04",
+      "git_commit": "681900111920d0073d19a59d43e0df5d0da8ef2d",
+      "notes": "Il modello di riferimento (roll out a blocchi da 16) con contesti di 8, 16, 32 e 64 passi. Oltre all'errore sulle medie e sui correlatori, l'errore relativo sulle due parti di ogni correlatore: la parte connessa <s_i s_j> - <s_i><s_j> (la correlazione vera e propria) e il prodotto delle medie <s_i><s_j>. Si scelgono con i pulsanti 'connessi relativo' e 'prodotto delle medie relativo'."
+    },
     {
       "file": "runs/20261204-182958_n10-correlatori-connessi-e-prodotto-delle-medie-contesto-che-parte-da-t-0-hpc.json",
       "label": "n10: correlatori connessi e prodotto delle medie, contesto che parte da t = 0 (HPC)",
