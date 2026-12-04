@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261204-183025_n10-dlinear-globale-addestrato-su-64-hamiltoniane-fisse-test-su-hamiltoniane-viste-e-nuove-hpc.json",
+  "latest": "runs/20261204-190940_n10-dlinear-globale-e-ar-in-contesto-con-coefficienti-comuni-contro-la-rete-tfim-previsione-sempre-dal-passo-64-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261204-190940_n10-dlinear-globale-e-ar-in-contesto-con-coefficienti-comuni-contro-la-rete-tfim-previsione-sempre-dal-passo-64-hpc.json",
+      "label": "n10: DLinear globale e AR in contesto con coefficienti comuni, contro la rete, TFIM, previsione sempre dal passo 64 (HPC)",
+      "generated_at": "2026-12-04T19:09:40",
+      "git_commit": "22f3d526e4cecda1cf0e907bad8e1eca341ae363",
+      "notes": "Il DLinear globale, come nel lavoro di Perciavalle et al.: un'unica mappa lineare dagli ultimi T + 1 valori ai 64 successivi, uguale per tutte le osservabili, sulla scomposizione tendenza + resto di DLinear, stimata una volta sola (regressione ridge in forma chiusa) su tutte le finestre di tutte le traiettorie di training; in test non si adatta al contesto. Qui addestrato sulle 8000 traiettorie TFIM del modello di riferimento e confrontato con la rete e con DMD sullo stesso test (500 hamiltoniane nuove). AR in contesto: o_{t+1} = somma su l < p di a_l o_{t-l}, con gli stessi p coefficienti per tutte le 435 osservabili, stimati con la ridge sul solo contesto di ogni traiettoria e poi iterati (la forma esatta per una hamiltoniana fissa, con coefficienti dati dallo spettro). p = T/4, T/2, T, e T/2 sui dati centrati sulla media del contesto. "
+    },
     {
       "file": "runs/20261204-183025_n10-dlinear-globale-addestrato-su-64-hamiltoniane-fisse-test-su-hamiltoniane-viste-e-nuove-hpc.json",
       "label": "n10: DLinear globale addestrato su 64 hamiltoniane fisse, test su hamiltoniane viste e nuove (HPC)",
