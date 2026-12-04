@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261204-182944_n10-modello-di-una-famiglia-contro-modello-su-6-previsione-sempre-dal-passo-64-test-su-catena-tfim-uniforme-vecchio-progetto-hpc.json",
+  "latest": "runs/20261204-182951_n10-modello-di-una-famiglia-contro-modello-su-6-previsione-sempre-dal-passo-64-test-su-catena-tfim-con-j-disordinati-vecchio-progetto-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261204-182951_n10-modello-di-una-famiglia-contro-modello-su-6-previsione-sempre-dal-passo-64-test-su-catena-tfim-con-j-disordinati-vecchio-progetto-hpc.json",
+      "label": "n10: modello di una famiglia contro modello su 6, previsione sempre dal passo 64, test su catena TFIM con J disordinati (vecchio progetto) (HPC)",
+      "generated_at": "2026-12-04T18:29:51",
+      "git_commit": "445e5f6d0627884180c412d8a526f33b465f3f45",
+      "notes": "Come la voce del modello di una sola famiglia contro il modello su 6 famiglie, ma con tutti i contesti (8, 16, 32 e 64 passi) che finiscono al passo 64: contesto e previsione restano nei tempi visti in training. La traiettoria di esempio parte invece da t = 0."
+    },
     {
       "file": "runs/20261204-182944_n10-modello-di-una-famiglia-contro-modello-su-6-previsione-sempre-dal-passo-64-test-su-catena-tfim-uniforme-vecchio-progetto-hpc.json",
       "label": "n10: modello di una famiglia contro modello su 6, previsione sempre dal passo 64, test su catena TFIM uniforme (vecchio progetto) (HPC)",
