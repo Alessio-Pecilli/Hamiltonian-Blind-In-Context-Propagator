@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261205-011415_n10-dlinear-per-singola-hamiltoniana-protocollo-di-perciavalle-test-sulle-64-hamiltoniane-del-training-con-stati-nuovi-hpc.json",
+  "latest": "runs/20261205-032926_n10-dinamica-dissipativa-lindblad-contesto-da-t-0-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261205-032926_n10-dinamica-dissipativa-lindblad-contesto-da-t-0-hpc.json",
+      "label": "n10: dinamica dissipativa (Lindblad), contesto da t = 0 (HPC)",
+      "generated_at": "2026-12-05T03:29:26",
+      "git_commit": "b5a34e75038d0ac04b662e2dcd8188778a60af70",
+      "notes": "Le stesse hamiltoniane TFIM e gli stessi stati iniziali del test principale, piu dissipazione su ogni qubit: smorzamento d'ampiezza e defasamento, con tassi estratti a caso per traiettoria tra 0,01 e 0,1 (il modello non li conosce, come l'hamiltoniana). Evoluzione esatta della matrice densita. Rete con la parte non hermitiana S del generatore latente attiva, la stessa rete senza S, e la rete di riferimento addestrata sui sistemi chiusi; stessa ricetta del modello di riferimento (8000 traiettorie, 40000 passi). Contesti di 8, 16, 32 e 64 passi."
+    },
     {
       "file": "runs/20261205-011415_n10-dlinear-per-singola-hamiltoniana-protocollo-di-perciavalle-test-sulle-64-hamiltoniane-del-training-con-stati-nuovi-hpc.json",
       "label": "n10: DLinear per singola hamiltoniana (protocollo di Perciavalle), test sulle 64 hamiltoniane del training con stati nuovi (HPC)",
