@@ -229,7 +229,7 @@ def dmd_lib(node, edge, H, lam: float = 1e-6, **_):
 
 from eval.hl_fair import hl_fair_fit, hl_fair_o0  # noqa: E402
 from eval.exact_fit import free_h, hl_ls_joint, hl_ls_state  # noqa: E402
-from eval.dlinear import dlinear  # noqa: E402
+from eval.dlinear import dlinear, dlinear_set  # noqa: E402
 
 BASELINES = dict(
     persistence=persistence,
@@ -244,6 +244,7 @@ BASELINES = dict(
     hl_ls_joint=hl_ls_joint,
     free_h=free_h,
     dlinear=dlinear,
+    dlinear_set=dlinear_set,
     ar_q=lambda *a, **k: ar_shared(*a, frac=0.25, **k),
     ar_h=lambda *a, **k: ar_shared(*a, frac=0.5, **k),
     ar_f=lambda *a, **k: ar_shared(*a, frac=1.0, **k),
@@ -269,6 +270,7 @@ def run_baselines(path, names, T_list, horizon, max_traj=None, t0=0, verbose=Tru
         L = f["node"].shape[1]
         N = f["node"].shape[0] if max_traj is None else min(max_traj, f["node"].shape[0])
         node_all, edge_all, seeds = f["node"][:N], f["edge"][:N], f["seed"][:N]
+        sids = f["set_id"][:N] if "set_id" in f else np.full(N, -1)
         fams = [x.decode() for x in f["fam"][:N]] if "fam" in f else [str(attrs["family"])] * N  # mixed files
     if "hl_oracle" in names and attrs["family"] != "tfim":
         raise ValueError("hl_oracle baseline only implements the TFIM estimator")
@@ -285,7 +287,7 @@ def run_baselines(path, names, T_list, horizon, max_traj=None, t0=0, verbose=Tru
                 ctx_n, ctx_e = node_all[k, t0: t0 + T + 1], edge_all[k, t0: t0 + T + 1]
                 tgt_n, tgt_e = node_all[k, t0 + T + 1: t0 + T + 1 + Hk], edge_all[k, t0 + T + 1: t0 + T + 1 + Hk]
                 ts = time.perf_counter()
-                pn, pe = fn(ctx_n, ctx_e, Hk, attrs=dict(attrs, family=fams[k]), seed=seeds[k], t_abs=t0 + T)
+                pn, pe = fn(ctx_n, ctx_e, Hk, attrs=dict(attrs, family=fams[k]), seed=seeds[k], t_abs=t0 + T, set_id=int(sids[k]))
                 t_tot += time.perf_counter() - ts
                 a, b = rmse_per_traj(pn[None], tgt_n[None], pe[None], tgt_e[None])
                 rn.append(a[0]); re.append(b[0])

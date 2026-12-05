@@ -199,6 +199,16 @@ for sfx, where, s0 in (("", "contesto da t = 0", "n10_small_roll_conn"), ("_star
 jobs.append(("n10_mix_roll_seed2", [("n10_mix_roll", "n10_mix_roll", "seed 0", False)] + [(f"n10_mix_roll_seed{k}", f"n10_mix_roll_seed{k}", f"seed {k}", True) for k in (1, 2)],
              "n10: rete su sei famiglie addestrata con tre seed diversi, test misto, contesto da t = 0 (HPC)", "La rete addestrata sulle sei famiglie (12000 hamiltoniane). " + SEEDN))
 extra["n10_mix_roll_seed2"] = dict(MIXB, data="datasets/n10mix/test.h5", ckpt="runs/n10_mix_roll_seed2/last.pt")
+jobs.append(("n10sets_dlinear_set_seen", [("hl_fair_dlinear", "n10sets_dlinear_set_seen", "DLinear per hamiltoniana", False),
+                                          ("hl_fair_dlinear", "n10sets_dlinear_seen", "DLinear globale", False),
+                                          ("n10_sets_roll", "n10_sets_roll_seen", "rete, contesti fino a 64 passi", False),
+                                          ("n10_sets_roll", "n10_sets_roll_seen_T96", "rete, contesto di 96 passi", True)],
+             "n10: DLinear per singola hamiltoniana (protocollo di Perciavalle), test sulle 64 hamiltoniane del training con stati nuovi (HPC)",
+             "Il protocollo di Perciavalle et al. sui nostri dati: una mappa DLinear per ciascuna delle 64 hamiltoniane di training, stimata solo sulle sue 125 "
+             "traiettorie, e usata sugli stati iniziali nuovi della stessa hamiltoniana (sa quale hamiltoniana sta prevedendo). Contesti fino a 96 passi, cioe 9,6 "
+             "unita di tempo, come la finestra di 500 passi da 0,02 di quel lavoro. Confronto con il DLinear globale (una mappa sola per tutte le 64) e con la rete "
+             "addestrata sulle stesse 64 hamiltoniane, senza sapere quale sta prevedendo. Contesto da t = 0."))
+extra["n10sets_dlinear_set_seen"] = dict(base=["persistence", "dmd", "dmd_lib"], data="datasets/n10sets/test_seen.h5", block=16, ckpt="runs/n10_sets_roll/last.pt")
 os.environ.setdefault("HBICP_DMD_LIB", os.path.abspath("datasets/n10sets/dmd_lib.npy"))
 for name, keep, label, notes in jobs:
     marker = f"results/{name}/.published"

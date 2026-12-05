@@ -111,6 +111,7 @@ const METHOD = {
   dmd: { c: "--s3", label: "DMD ridge w=1", g: "dmd1" },
   dmd4: { c: "--s4", label: "DMD ridge w=4", g: "dmd4" },
   dlinear: { c: "--s9", label: "DLinear globale", g: "dlinear" },
+  dlinear_set: { c: "--s8", label: "DLinear per hamiltoniana", g: "dlinear_set" },
   ar_q: { c: "--s5", label: "AR comune p=T/4", g: "dmd1" },
   ar_h: { c: "--s6", label: "AR comune p=T/2", g: "dmd1" },
   ar_f: { c: "--s7", label: "AR comune p=T", g: "dmd1" },
@@ -211,7 +212,7 @@ function mergedMethods(sel) {
 }
 const curMethods = () => mergedMethods($("resSel").value);
 const methodOrder = (ms) => Object.keys(ms).sort((a, b) => {
-  const o = ["model(A)", "model(B)", "hl_oracle", "hl_fair_o0", "hl_fair_fit", "dlinear", "dmd", "dmd4", "persistence", "oracle"];
+  const o = ["model(A)", "model(B)", "hl_oracle", "hl_fair_o0", "hl_fair_fit", "dlinear", "dlinear_set", "dmd", "dmd4", "persistence", "oracle"];
   return (o.indexOf(base(a)) + 99 * !o.includes(base(a))) - (o.indexOf(base(b)) + 99 * !o.includes(base(b)));
 });
 const Ts = (ms) => [...new Set(Object.values(ms).flatMap((m) => Object.keys(m).map(Number)))].sort((a, b) => a - b);

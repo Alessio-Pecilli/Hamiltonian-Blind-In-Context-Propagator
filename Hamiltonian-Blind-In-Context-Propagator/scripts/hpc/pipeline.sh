@@ -78,6 +78,10 @@
 #      the six-family model of M retrained with train.seed = k, same data and steps: n10_small_roll_seed<k> on the TFIM test
 #      (from t = 0 and with every context ending at 64), n10_mix_roll_seed<k> on the mixed test and on each family's test;
 #      T <= 64, model only (the baselines are those of the seed-0 runs). One job per stage, in parallel.
+#   DP the protocol of Perciavalle et al. proper: one DLinear map per fixed Hamiltonian of datasets/n10sets (eval/dlinear.py
+#      --by_set, fitted on that Hamiltonian's 125 training trajectories only), tested on new initial states of the same
+#      Hamiltonians (test_seen, baseline dlinear_set: it knows the Hamiltonian), T = 8..96 from t = 0 and T <= 64 with every
+#      context ending at 64; plus the model of P (n10_sets_roll) at T = 96 on the same test (96 + 64 = 160: inside training).
 # A fair-HL baseline (CPU) runs in the background next to A/B/C.
 set -o pipefail
 cd "$(dirname "$0")/../.."
@@ -450,6 +454,16 @@ for s in $STAGES; do
           data.train=datasets/n10mix/train.h5 data.val=datasets/n10mix/val.h5 data.test=datasets/n10mix/test.h5
         [ -f runs/$r/last.pt ] && for f in tfim xxz heisenberg lr_ising chain chain_dis; do reeval $r ${r}_on_$f datasets/n10mix/test_$f.h5 "8 16 32 64" ""; done
       fi
+      EVX=() ;;
+    DP)
+      make_data sets datasets/n10sets "$W" || { fail "n10sets datasets"; continue; }
+      [ -f datasets/n10sets/dlinear_set.npz ] || { python -m eval.dlinear --by_set --train datasets/n10sets/train.h5 --T 8 16 32 64 96 \
+        --out datasets/n10sets/dlinear_set_tmp.npz 2>&1 | tee -a logs/dlinear_set.log && mv datasets/n10sets/dlinear_set_tmp.npz datasets/n10sets/dlinear_set.npz; } \
+        || { fail "dlinear by set"; continue; }
+      export HBICP_DLINEAR_SET=$PWD/datasets/n10sets/dlinear_set.npz HBICP_DMD_LIB=$PWD/datasets/n10sets/dmd_lib.npy
+      EVX=(); bline n10sets_dlinear_set_seen datasets/n10sets/test_seen.h5 "8 16 32 64 96" "dlinear_set"
+      EVX=(--start 64); bline n10sets_dlinear_set_seen_start64 datasets/n10sets/test_seen.h5 "8 16 32 64" "dlinear_set"
+      EVX=(--block 16); reeval n10_sets_roll n10_sets_roll_seen_T96 datasets/n10sets/test_seen.h5 "96" "persistence dmd dmd_lib"
       EVX=() ;;
     E)
       gen12 || { fail "n12 datasets"; continue; }

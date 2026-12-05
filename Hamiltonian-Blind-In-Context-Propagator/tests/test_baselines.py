@@ -77,6 +77,30 @@ def test_dlinear_recovers_shared_linear_recurrence(tmp_path, monkeypatch):
     assert np.allclose(pn, node[L: L + H], atol=1e-4) and np.allclose(pe, edge[L: L + H], atol=1e-4)
 
 
+def test_dlinear_by_set_uses_each_hamiltonians_own_map(tmp_path, monkeypatch):
+    """Two fixed 'Hamiltonians' (set_id 0, 1) with different shared recurrences: fit_by_set learns one map each,
+    dlinear_set forecasts a new trajectory with its own map exactly, and not with the other one."""
+    import h5py
+    from eval.baselines import unflatten_obs
+    from eval.dlinear import dlinear_set, fit_by_set
+    n, L, H, Lt = 2, 9, 6, 40
+    M = 3 * n + 9 * n * (n - 1) // 2
+    rng = np.random.default_rng(1)
+    t = np.arange(Lt)
+    w = (0.7, 1.3)
+    traj = lambda s: unflatten_obs(np.stack([a * np.exp(-0.05 * t) * np.cos(w[s] * t + ph) for a, ph in rng.normal(size=(M, 2))], 1), n)
+    sid = np.arange(10) % 2
+    nodes, edges = zip(*(traj(s) for s in sid))
+    with h5py.File(tmp_path / "train.h5", "w") as f:
+        f["node"], f["edge"], f["set_id"] = np.stack(nodes), np.stack(edges), sid.astype("i4")
+    np.savez(tmp_path / "w.npz", **fit_by_set(str(tmp_path / "train.h5"), [L - 1], H, holdout=0.4, lams=(1e-12, 1e-3)))
+    monkeypatch.setenv("HBICP_DLINEAR_SET", str(tmp_path / "w.npz"))
+    node, edge = traj(1)
+    pn, pe = dlinear_set(node[:L], edge[:L], H, set_id=1)
+    assert np.allclose(pn, node[L: L + H], atol=1e-4) and np.allclose(pe, edge[L: L + H], atol=1e-4)
+    assert not np.allclose(dlinear_set(node[:L], edge[:L], H, set_id=0)[0], node[L: L + H], atol=1e-2)
+
+
 def test_ar_shared_recovers_shared_recurrence():
     """Every channel a damped cosine with the same frequency and decay (any amplitude and phase): the shared
     AR(p >= 2) fitted on the context alone forecasts them exactly, centred or not."""
