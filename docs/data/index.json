@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261205-003800_n10-rete-su-sei-famiglie-addestrata-con-tre-seed-diversi-test-misto-contesto-da-t-0-hpc.json",
+  "latest": "runs/20261205-011415_n10-dlinear-per-singola-hamiltoniana-protocollo-di-perciavalle-test-sulle-64-hamiltoniane-del-training-con-stati-nuovi-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261205-011415_n10-dlinear-per-singola-hamiltoniana-protocollo-di-perciavalle-test-sulle-64-hamiltoniane-del-training-con-stati-nuovi-hpc.json",
+      "label": "n10: DLinear per singola hamiltoniana (protocollo di Perciavalle), test sulle 64 hamiltoniane del training con stati nuovi (HPC)",
+      "generated_at": "2026-12-05T01:14:15",
+      "git_commit": "c49168a2eae86894317948bd3641b099a12cfbba",
+      "notes": "Il protocollo di Perciavalle et al. sui nostri dati: una mappa DLinear per ciascuna delle 64 hamiltoniane di training, stimata solo sulle sue 125 traiettorie, e usata sugli stati iniziali nuovi della stessa hamiltoniana (sa quale hamiltoniana sta prevedendo). Contesti fino a 96 passi, cioe 9,6 unita di tempo, come la finestra di 500 passi da 0,02 di quel lavoro. Confronto con il DLinear globale (una mappa sola per tutte le 64) e con la rete addestrata sulle stesse 64 hamiltoniane, senza sapere quale sta prevedendo. Contesto da t = 0."
+    },
     {
       "file": "runs/20261205-003800_n10-rete-su-sei-famiglie-addestrata-con-tre-seed-diversi-test-misto-contesto-da-t-0-hpc.json",
       "label": "n10: rete su sei famiglie addestrata con tre seed diversi, test misto, contesto da t = 0 (HPC)",
