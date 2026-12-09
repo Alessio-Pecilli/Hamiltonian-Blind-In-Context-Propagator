@@ -189,6 +189,16 @@ for sfx, where in (("", "contesto da t = 0"), ("_start64", "previsione sempre da
                  "Rete con la parte non hermitiana S del generatore latente attiva, la stessa rete senza S, e la rete di riferimento addestrata sui sistemi chiusi; "
                  "stessa ricetta del modello di riferimento (8000 traiettorie, 40000 passi). Contesti di 8, 16, 32 e 64 passi."))
     extra[f"n10_diss_S{sfx}"] = dict(BIG, data="datasets/n10diss/test.h5", block=16, ckpt="runs/n10_diss_S/last.pt")
+jobs.append(("n10_dstrong_S", [("n10_dstrong_S", "n10_dstrong_S", "rete con S, dissipazione forte", False),
+                               ("n10_dstrong_noS", "n10_dstrong_noS", "rete senza S, dissipazione forte", True),
+                               ("n10_diss_S", "n10_diss_S_on_strong", "rete con S addestrata con dissipazione debole", True),
+                               ("n10_diss_noS", "n10_diss_noS_on_strong", "rete senza S addestrata con dissipazione debole", True)],
+             "n10: dinamica dissipativa forte (Lindblad), contesto da t = 0 (HPC)",
+             "Come la voce sulla dinamica dissipativa, ma con tassi circa dieci volte piu grandi: smorzamento d'ampiezza e defasamento tra 0,1 e 1 "
+             "(distribuiti in modo uniforme sul logaritmo), confrontabili con gli accoppiamenti. Serve a vedere se la parte non hermitiana S del generatore "
+             "latente diventa necessaria quando la dissipazione e forte. Due reti addestrate su questi dati (con e senza S, stessa ricetta) e, senza nuovo "
+             "training, le due reti addestrate con la dissipazione debole. Stesse hamiltoniane e stati iniziali del test principale. Contesti di 8, 16, 32 e 64 passi."))
+extra["n10_dstrong_S"] = dict(BIG, data="datasets/n10diss_strong/test.h5", block=16, ckpt="runs/n10_dstrong_S/last.pt")
 SEEDN = ("Stessa ricetta, stessi dati e stesso numero di passi; cambia solo il seed (inizializzazione dei pesi e ordine delle finestre di training). "
          "Serve a vedere quanto variano i risultati da un training all'altro. Contesti di 8, 16, 32 e 64 passi; le baseline sono quelle del seed 0.")
 for sfx, where, s0 in (("", "contesto da t = 0", "n10_small_roll_conn"), ("_start64", "previsione sempre dal passo 64", "n10_small_roll_conn_start64")):

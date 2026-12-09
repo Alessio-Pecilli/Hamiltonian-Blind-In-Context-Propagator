@@ -158,6 +158,30 @@ def pearson(x: np.ndarray, y: np.ndarray) -> float:
     return float(np.corrcoef(x, y)[0, 1])
 
 
+def open_metrics(pn: np.ndarray, tn: np.ndarray, g1: np.ndarray, gphi: np.ndarray, nb: int = 3) -> dict:
+    """Open-system extras (files of data/lindblad.py). pn / tn (N, H, n, 3) predicted / true node, g1 / gphi (N,) rates.
+    Damping keeps <Z> large, so Z and X, Y get separate relative errors (rel_rmse_z / _xy, with the true amp_* and the
+    predicted pamp_* RMS); rel_rmse_n per band of the coherence decay rate g1/2 + gphi (nb equal-count bands, edges in
+    band_g2); revivals: d(k) = RMS distance of the node from the true last frame of the window,
+    revival = max_k [d(k) - min_{j<=k} d(j)], mean over trajectories, for the prediction and for the truth."""
+    pn, tn = pn.astype(np.float64), tn.astype(np.float64)
+    rms = lambda x: (x ** 2).mean(axis=(-1, -2)) ** 0.5                       # (N, H): over qubits and components
+    rel = lambda p, t: (rms(p - t).mean(0) / np.maximum(rms(t).mean(0), 1e-12)).tolist()
+    out = {}
+    for key, sl in (("z", slice(2, 3)), ("xy", slice(0, 2))):
+        p, t = pn[..., sl], tn[..., sl]
+        out[f"rel_rmse_{key}"], out[f"amp_{key}"], out[f"pamp_{key}"] = rel(p, t), rms(t).mean(0).tolist(), rms(p).mean(0).tolist()
+    g2 = g1 / 2 + gphi
+    edges = np.quantile(g2, np.linspace(0, 1, nb + 1))
+    band = np.clip(np.searchsorted(edges, g2, side="right") - 1, 0, nb - 1)
+    out["band_g2"] = edges.tolist()
+    out["band_rel_rmse_n"] = [rel(pn[band == b], tn[band == b]) if (band == b).any() else None for b in range(nb)]
+    for key, x in (("pred", pn), ("true", tn)):
+        d = rms(x - tn[:, -1:])
+        out[f"revival_{key}"] = float((d - np.minimum.accumulate(d, axis=1)).max(1).mean())
+    return out
+
+
 def block_norms(G: np.ndarray, n: int) -> np.ndarray:
     """(N, nm, nm) -> (N, n, n) Frobenius norms of the m x m blocks of the effective generator."""
     N, nm, _ = G.shape
@@ -198,7 +222,7 @@ def evaluate_model(model, path: str, T_list, horizon: int, device, batch_size: i
                              fixed_T=T, fixed_t0=t0, num_workers=num_workers, group=group if group > 1 else 0)
         rn_all, re_all, fid_all, gate, attn, adj, J, h = [], [], [], [], [], [], [], []
         rel = RelMetrics()
-        pJ, ph, padj, S_F, Gn, idx = [], [], [], [], [], []
+        pJ, ph, padj, S_F, Gn, idx, nodes = [], [], [], [], [], [], []
         n_steps, t_model = 0, 0.0
         for bi, batch in enumerate(loader):
             if max_batches is not None and bi >= max_batches:
@@ -229,6 +253,7 @@ def evaluate_model(model, path: str, T_list, horizon: int, device, batch_size: i
                                           pred["edge"][:, 0].cpu().numpy(), te[:, 0].cpu().numpy()))
             rel.add(pred["node"][:, 0].cpu().numpy(), tn[:, 0].cpu().numpy(),
                     pred["edge"][:, 0].cpu().numpy(), te[:, 0].cpu().numpy())
+            nodes.append((pred["node"][:, 0].cpu().numpy(), tn[:, 0].cpu().numpy(), batch["index"].cpu().numpy()))
             adj.append(batch["adj"].cpu().numpy())
             J.append(batch["J"].cpu().numpy())
             h.append(batch["h"].cpu().numpy())
@@ -254,12 +279,15 @@ def evaluate_model(model, path: str, T_list, horizon: int, device, batch_size: i
                    k_star=k_star(curve_n), sec_per_step=t_model / max(n_steps, 1),
                    **rel.result(curve_n, curve_e))
         adj_u, J_u = upper_pairs(adj), upper_pairs(J)
+        with h5py.File(path, "r") as f:
+            g = (f["gamma1"][()], f["gammaphi"][()]) if "gamma1" in f else None
+        if g is not None:  # open-system data (data/lindblad.py)
+            i = np.concatenate([x[2] for x in nodes])
+            res.update(open_metrics(np.concatenate([x[0] for x in nodes]), np.concatenate([x[1] for x in nodes]), g[0][i], g[1][i]))
         if gate:
             res["auroc_gate"] = auroc(upper_pairs(np.concatenate(gate)), adj_u)
             res["S_F"] = float(np.concatenate(S_F).mean())
-            with h5py.File(path, "r") as f:
-                g = (f["gamma1"][()], f["gammaphi"][()]) if "gamma1" in f else None
-            if g is not None:  # open-system data (data/lindblad.py): is the learned dissipation the true one?
+            if g is not None:  # is the learned dissipation the true one?
                 i, sf = np.concatenate(idx), np.concatenate(S_F)
                 res["S_F_corr_g1"] = pearson(sf, g[0][i])                  # population decay rate
                 res["S_F_corr_g2"] = pearson(sf, g[0][i] / 2 + g[1][i])     # coherence decay rate

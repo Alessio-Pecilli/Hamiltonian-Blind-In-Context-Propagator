@@ -63,16 +63,18 @@ def observables_rho(rho: torch.Tensor, n: int):
     return node, edge
 
 
-def simulate_open_batch(n, L, dt, family, seeds, g1_range, gphi_range, sub=4, device="cpu", dtype=torch.complex128):
+def simulate_open_batch(n, L, dt, family, seeds, g1_range, gphi_range, sub=4, device="cpu", dtype=torch.complex128,
+                        log=False):
     """Trajectories of the given seeds, evolved together. Returns node (B, L, n, 3), edge (B, L, n, n, 9) float32 and
-    the metadata (J, h, adj, g1, gphi) per trajectory."""
+    the metadata (J, h, adj, g1, gphi) per trajectory. log: rates log-uniform in their ranges (else uniform)."""
     B, D = len(seeds), 2 ** n
     Us, psis, meta = [], [], []
+    draw = (lambda rng, r: float(np.exp(rng.uniform(*np.log(r))))) if log else (lambda rng, r: rng.uniform(*r))
     for s in seeds:
         rng = np.random.default_rng(int(s))          # same draws as data.generate.simulate: H, then psi_0, then rates
         terms, J, h, adj = sample_system(n, family, rng)
         psis.append(physics.random_product_state(n, rng))
-        g1, gp = rng.uniform(*g1_range), rng.uniform(*gphi_range)
+        g1, gp = draw(rng, g1_range), draw(rng, gphi_range)
         H = torch.tensor(physics.build_hamiltonian(n, terms).toarray(), dtype=dtype, device=device)
         w, V = torch.linalg.eigh(H)
         Us.append((V * torch.exp(-1j * w * (dt / sub))) @ V.conj().T)
@@ -98,7 +100,7 @@ def simulate_open_batch(n, L, dt, family, seeds, g1_range, gphi_range, sub=4, de
 
 
 def generate_open_file(out, n, ntraj, L, dt, family, seed, g1_range=(0.01, 0.1), gphi_range=(0.01, 0.1), sub=4,
-                       batch=8, device="cpu", verbose=True):
+                       batch=8, device="cpu", verbose=True, log=False):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     seeds = [traj_seed(seed, k) for k in range(ntraj)]
     t0 = time.time()
@@ -106,7 +108,8 @@ def generate_open_file(out, n, ntraj, L, dt, family, seed, g1_range=(0.01, 0.1),
     with h5py.File(out, "w") as f:
         f.attrs.update(dict(n=n, L_traj=L, dt=dt, family=fam, base_seed=seed, ntraj=ntraj, n_sets=0, set_seed=0,
                             spec="propagator_spec v0.1 + Lindblad", init="product", families=fam,
-                            dissipation="amplitude damping + dephasing", g1_range=g1_range, gphi_range=gphi_range, substeps=sub))
+                            dissipation="amplitude damping + dephasing", g1_range=g1_range, gphi_range=gphi_range, substeps=sub,
+                            rates="log-uniform" if log else "uniform"))
         f.create_dataset("set_id", data=-np.ones(ntraj, "i4"))
         f.create_dataset("fam", data=np.array([fam] * ntraj, "S16"))
         dn = f.create_dataset("node", (ntraj, L, n, 3), "f4", chunks=(1, L, n, 3))
@@ -116,7 +119,7 @@ def generate_open_file(out, n, ntraj, L, dt, family, seed, g1_range=(0.01, 0.1),
         ds = {k: f.create_dataset(k, shp, ty) for k, shp, ty in (("adj", (ntraj, n, n), "bool"), ("J", (ntraj, n, n), "f4"),
                                                                  ("h", (ntraj, n), "f4"), ("gamma1", (ntraj,), "f4"), ("gammaphi", (ntraj,), "f4"))}
         for k in range(0, ntraj, batch):
-            node, edge, meta = simulate_open_batch(n, L, dt, family, seeds[k: k + batch], g1_range, gphi_range, sub, device)
+            node, edge, meta = simulate_open_batch(n, L, dt, family, seeds[k: k + batch], g1_range, gphi_range, sub, device, log=log)
             dn[k: k + len(meta)], de[k: k + len(meta)] = node, edge
             for b, (J, h, adj, g1, gp) in enumerate(meta):
                 ds["adj"][k + b], ds["J"][k + b], ds["h"][k + b], ds["gamma1"][k + b], ds["gammaphi"][k + b] = adj, J, h, g1, gp
@@ -136,12 +139,14 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--g1", type=float, nargs=2, default=[0.01, 0.1], help="amplitude damping rate range")
     ap.add_argument("--gphi", type=float, nargs=2, default=[0.01, 0.1], help="dephasing rate range")
+    ap.add_argument("--log_rates", action="store_true", help="rates log-uniform in their ranges (default uniform)")
     ap.add_argument("--sub", type=int, default=4, help="Strang substeps per dt")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
-    generate_open_file(a.out, a.n, a.ntraj, a.L_traj, a.dt, a.family, a.seed, tuple(a.g1), tuple(a.gphi), a.sub, a.batch, a.device)
+    generate_open_file(a.out, a.n, a.ntraj, a.L_traj, a.dt, a.family, a.seed, tuple(a.g1), tuple(a.gphi), a.sub, a.batch, a.device,
+                       log=a.log_rates)
 
 
 if __name__ == "__main__":

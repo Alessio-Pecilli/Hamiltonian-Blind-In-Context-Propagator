@@ -74,6 +74,11 @@
 #      part S of the latent generator on (model.use_S=true); DN: n10_diss_noS, the same with use_S=false (control).
 #      Tested from t = 0 and with every context ending at 64 (T <= 64) against DMD; DS also evaluates the closed-system
 #      model of S on the same test. DS and DN can run in parallel once DD is done.
+#   FD / FS / FN  as DD / DS / DN with strong dissipation: both rates log-uniform in [0.1, 1] (comparable to J, h in
+#      [0.5, 1.5]), 8 Strang substeps (max error 5e-5 at rate 1 against the exact superoperator, n = 3), data in
+#      datasets/n10diss_strong; runs n10_dstrong_S / n10_dstrong_noS (steps STEPS_FS), from t = 0 only. FS / FN also
+#      evaluate n10_diss_S / n10_diss_noS (trained on the weak rates) on the same test, no training. results.json carries
+#      the open-system extras of eval/metrics.py: open_metrics (Z vs X, Y, bands of rate, revivals).
 #   SR<k> / SM<k>  more seeds (k = 1, 2, ...): the reference model of S (correlators weighted 1, as n10_small_roll) and
 #      the six-family model of M retrained with train.seed = k, same data and steps: n10_small_roll_seed<k> on the TFIM test
 #      (from t = 0 and with every context ending at 64), n10_mix_roll_seed<k> on the mixed test and on each family's test;
@@ -97,10 +102,10 @@ SMALL=(model.d=128 model.de=32 model.nh=4 model.L=3 model.m=32 model.K=32)
 WIDE=(model.d=256 model.de=64 model.nh=8 model.L=6 model.m=64 model.K=64)
 LSP=(model.ls_prior=true model.z0_pair=true)
 if [ "${SMOKE:-0}" = 1 ]; then
-  MAIL=""; STEPS_A=${STEPS_A:-20}; STEPS_B=${STEPS_B:-30}; STEPS_C=${STEPS_C:-10}; STEPS_D=${STEPS_D:-10}; STEPS_E=${STEPS_E:-10}; STEPS_F=${STEPS_F:-10}; STEPS_V=${STEPS_V:-10}; STEPS_S=${STEPS_S:-10}; STEPS_P=${STEPS_P:-10}; STEPS_M=${STEPS_M:-10}; STEPS_W=${STEPS_W:-10}; STEPS_Q=${STEPS_Q:-10}; STEPS_Y=${STEPS_Y:-10}; STEPS_Z=${STEPS_Z:-10}; STEPS_O=${STEPS_O:-10}; STEPS_L=${STEPS_L:-10}; STEPS_J=${STEPS_J:-10}; STEPS_K=${STEPS_K:-10}; KX=(--max_traj 1 --iters 5 --workers 0); NST=8
+  MAIL=""; STEPS_A=${STEPS_A:-20}; STEPS_B=${STEPS_B:-30}; STEPS_C=${STEPS_C:-10}; STEPS_D=${STEPS_D:-10}; STEPS_E=${STEPS_E:-10}; STEPS_F=${STEPS_F:-10}; STEPS_V=${STEPS_V:-10}; STEPS_S=${STEPS_S:-10}; STEPS_P=${STEPS_P:-10}; STEPS_M=${STEPS_M:-10}; STEPS_W=${STEPS_W:-10}; STEPS_Q=${STEPS_Q:-10}; STEPS_Y=${STEPS_Y:-10}; STEPS_Z=${STEPS_Z:-10}; STEPS_O=${STEPS_O:-10}; STEPS_L=${STEPS_L:-10}; STEPS_J=${STEPS_J:-10}; STEPS_K=${STEPS_K:-10}; STEPS_FS=${STEPS_FS:-10}; KX=(--max_traj 1 --iters 5 --workers 0); NST=8
   CK=(train.ckpt_every=10 train.eval_every=1000000 train.batch_size=2 train.T_max=32 train.H=8); EV=(--max_traj 2 --batch_size 2); HL_N=1; HL_T="16"
 else
-  STEPS_A=${STEPS_A:-20000}; STEPS_B=${STEPS_B:-60000}; STEPS_C=${STEPS_C:-40000}; STEPS_D=${STEPS_D:-40000}; STEPS_E=${STEPS_E:-40000}; STEPS_F=${STEPS_F:-40000}; STEPS_V=${STEPS_V:-40000}; STEPS_S=${STEPS_S:-40000}; STEPS_P=${STEPS_P:-40000}; STEPS_M=${STEPS_M:-40000}; STEPS_W=${STEPS_W:-40000}; STEPS_Q=${STEPS_Q:-40000}; STEPS_Y=${STEPS_Y:-40000}; STEPS_Z=${STEPS_Z:-40000}; STEPS_O=${STEPS_O:-10000}; STEPS_L=${STEPS_L:-40000}; STEPS_J=${STEPS_J:-40000}; STEPS_K=${STEPS_K:-20000}; KX=(); NST=4000
+  STEPS_A=${STEPS_A:-20000}; STEPS_B=${STEPS_B:-60000}; STEPS_C=${STEPS_C:-40000}; STEPS_D=${STEPS_D:-40000}; STEPS_E=${STEPS_E:-40000}; STEPS_F=${STEPS_F:-40000}; STEPS_V=${STEPS_V:-40000}; STEPS_S=${STEPS_S:-40000}; STEPS_P=${STEPS_P:-40000}; STEPS_M=${STEPS_M:-40000}; STEPS_W=${STEPS_W:-40000}; STEPS_Q=${STEPS_Q:-40000}; STEPS_Y=${STEPS_Y:-40000}; STEPS_Z=${STEPS_Z:-40000}; STEPS_O=${STEPS_O:-10000}; STEPS_L=${STEPS_L:-40000}; STEPS_J=${STEPS_J:-40000}; STEPS_K=${STEPS_K:-20000}; STEPS_FS=${STEPS_FS:-40000}; KX=(); NST=4000
   CK=(); EV=(); HL_N=${HL_N:-20}; HL_T="16 32 64"
 fi
 
@@ -420,11 +425,22 @@ for s in $STAGES; do
       EVX=(--block 16)
       reeval n10_small_roll n10_small_roll_on_pairs datasets/n10pairs/test.h5 "8 16 32 64" "persistence dmd dmd4"
       EVX=() ;;
-    DD)
+    DD|FD)
+      dd=datasets/n10diss; da="$DISS_ARGS"
+      if [ $s = FD ]; then dd=datasets/n10diss_strong; da="--g1 0.1 1 --gphi 0.1 1 --log_rates --sub 8 $DISS_ARGS"; fi
       for sp in train:8000:161:11 val:500:161:12 test:500:192:13; do IFS=: read f N Lt sd <<< "$sp"
-        o=datasets/n10diss/$f.h5
-        [ -f $o ] || { python -m data.lindblad --n 10 --ntraj $N --L_traj $Lt --seed $sd $DISS_ARGS --out $o.tmp && mv $o.tmp $o; } || { fail "diss data $f"; continue 2; }
+        o=$dd/$f.h5
+        [ -f $o ] || { python -m data.lindblad --n 10 --ntraj $N --L_traj $Lt --seed $sd $da --out $o.tmp && mv $o.tmp $o; } || { fail "diss data $f"; continue 2; }
       done ;;
+    FS|FN)
+      dd=datasets/n10diss_strong
+      [ -f $dd/test.h5 ] || { fail "$s needs the data of FD"; continue; }
+      [ $s = FS ] && v=S || v=noS
+      [ $v = S ] && bl="persistence dmd dmd4" || bl=""
+      EVX=(--block 16)
+      stage n10_dstrong_$v hpc "$STEPS_FS" $dd/test.h5 "8 16 32 64" "$bl" "${RES[@]}" "${SMALL[@]}" train.H=16 train.rollout_blocks=4 train.T_max=96 loss.w_edge=1 model.use_S=$([ $v = S ] && echo true || echo false) data.train=$dd/train.h5 data.val=$dd/val.h5 data.test=$dd/test.h5
+      reeval n10_diss_$v n10_diss_${v}_on_strong $dd/test.h5 "8 16 32 64" ""
+      EVX=() ;;
     DS|DN)
       [ -f datasets/n10diss/test.h5 ] || { fail "$s needs the data of DD"; continue; }
       [ $s = DS ] && v=S || v=noS
