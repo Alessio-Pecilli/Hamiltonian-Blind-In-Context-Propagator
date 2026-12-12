@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261205-033055_n10-dinamica-dissipativa-lindblad-previsione-sempre-dal-passo-64-hpc.json",
+  "latest": "runs/20261212-103930_n10-dinamica-dissipativa-forte-lindblad-contesto-da-t-0-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261212-103930_n10-dinamica-dissipativa-forte-lindblad-contesto-da-t-0-hpc.json",
+      "label": "n10: dinamica dissipativa forte (Lindblad), contesto da t = 0 (HPC)",
+      "generated_at": "2026-12-12T10:39:30",
+      "git_commit": "5b777dfb25ac6873a5f5b85e96ebf8e270da63d1",
+      "notes": "Come la voce sulla dinamica dissipativa, ma con tassi circa dieci volte piu grandi: smorzamento d'ampiezza e defasamento tra 0,1 e 1 (distribuiti in modo uniforme sul logaritmo), confrontabili con gli accoppiamenti. Serve a vedere se la parte non hermitiana S del generatore latente diventa necessaria quando la dissipazione e forte. Due reti addestrate su questi dati (con e senza S, stessa ricetta) e, senza nuovo training, le due reti addestrate con la dissipazione debole. Stesse hamiltoniane e stati iniziali del test principale. Contesti di 8, 16, 32 e 64 passi."
+    },
     {
       "file": "runs/20261205-033055_n10-dinamica-dissipativa-lindblad-previsione-sempre-dal-passo-64-hpc.json",
       "label": "n10: dinamica dissipativa (Lindblad), previsione sempre dal passo 64 (HPC)",
