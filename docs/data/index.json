@@ -1,6 +1,13 @@
 {
-  "latest": "runs/20261212-103930_n10-dinamica-dissipativa-forte-lindblad-contesto-da-t-0-hpc.json",
+  "latest": "runs/20261212-114241_n10-dinamica-dissipativa-forte-lindblad-previsione-in-un-colpo-solo-senza-roll-out-a-blocchi-hpc.json",
   "exports": [
+    {
+      "file": "runs/20261212-114241_n10-dinamica-dissipativa-forte-lindblad-previsione-in-un-colpo-solo-senza-roll-out-a-blocchi-hpc.json",
+      "label": "n10: dinamica dissipativa forte (Lindblad), previsione in un colpo solo senza roll out a blocchi (HPC)",
+      "generated_at": "2026-12-12T11:42:41",
+      "git_commit": "05484affa49f193b154cbfa4030015ce69df3ca8",
+      "notes": "Le due reti della voce sulla dinamica dissipativa forte (con e senza la parte S), ma i 64 passi sono previsti in un colpo solo dalla dinamica latente, senza reinserire le previsioni ogni 16 passi: oltre i 16 passi del training e un'estrapolazione. Serve a vedere se, senza S, la dinamica latente imita il decadimento solo per poco tempo e poi fa ricomparire il segnale. Contesti di 8, 16, 32 e 64 passi."
+    },
     {
       "file": "runs/20261212-103930_n10-dinamica-dissipativa-forte-lindblad-contesto-da-t-0-hpc.json",
       "label": "n10: dinamica dissipativa forte (Lindblad), contesto da t = 0 (HPC)",
