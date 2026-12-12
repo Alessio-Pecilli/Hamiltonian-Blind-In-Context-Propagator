@@ -199,6 +199,13 @@ jobs.append(("n10_dstrong_S", [("n10_dstrong_S", "n10_dstrong_S", "rete con S, d
              "latente diventa necessaria quando la dissipazione e forte. Due reti addestrate su questi dati (con e senza S, stessa ricetta) e, senza nuovo "
              "training, le due reti addestrate con la dissipazione debole. Stesse hamiltoniane e stati iniziali del test principale. Contesti di 8, 16, 32 e 64 passi."))
 extra["n10_dstrong_S"] = dict(BIG, data="datasets/n10diss_strong/test.h5", block=16, ckpt="runs/n10_dstrong_S/last.pt")
+jobs.append(("n10_dstrong_S_oneshot", [("n10_dstrong_S", "n10_dstrong_S_oneshot", "rete con S, in un colpo solo", False),
+                                       ("n10_dstrong_noS", "n10_dstrong_noS_oneshot", "rete senza S, in un colpo solo", True)],
+             "n10: dinamica dissipativa forte (Lindblad), previsione in un colpo solo senza roll out a blocchi (HPC)",
+             "Le due reti della voce sulla dinamica dissipativa forte (con e senza la parte S), ma i 64 passi sono previsti in un colpo solo dalla dinamica "
+             "latente, senza reinserire le previsioni ogni 16 passi: oltre i 16 passi del training e un'estrapolazione. Serve a vedere se, senza S, "
+             "la dinamica latente imita il decadimento solo per poco tempo e poi fa ricomparire il segnale. Contesti di 8, 16, 32 e 64 passi."))
+extra["n10_dstrong_S_oneshot"] = dict(BIG, data="datasets/n10diss_strong/test.h5", ckpt="runs/n10_dstrong_S/last.pt")
 SEEDN = ("Stessa ricetta, stessi dati e stesso numero di passi; cambia solo il seed (inizializzazione dei pesi e ordine delle finestre di training). "
          "Serve a vedere quanto variano i risultati da un training all'altro. Contesti di 8, 16, 32 e 64 passi; le baseline sono quelle del seed 0.")
 for sfx, where, s0 in (("", "contesto da t = 0", "n10_small_roll_conn"), ("_start64", "previsione sempre dal passo 64", "n10_small_roll_conn_start64")):

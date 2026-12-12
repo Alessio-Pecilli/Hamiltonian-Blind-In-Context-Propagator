@@ -79,6 +79,7 @@
 #      datasets/n10diss_strong; runs n10_dstrong_S / n10_dstrong_noS (steps STEPS_FS), from t = 0 only. FS / FN also
 #      evaluate n10_diss_S / n10_diss_noS (trained on the weak rates) on the same test, no training. results.json carries
 #      the open-system extras of eval/metrics.py: open_metrics (Z vs X, Y, bands of rate, revivals).
+#      Plus n10_dstrong_S / _noS in one shot (no --block: the 64 steps from the latent dynamics alone, beyond the training H).
 #   SR<k> / SM<k>  more seeds (k = 1, 2, ...): the reference model of S (correlators weighted 1, as n10_small_roll) and
 #      the six-family model of M retrained with train.seed = k, same data and steps: n10_small_roll_seed<k> on the TFIM test
 #      (from t = 0 and with every context ending at 64), n10_mix_roll_seed<k> on the mixed test and on each family's test;
@@ -440,7 +441,7 @@ for s in $STAGES; do
       EVX=(--block 16)
       stage n10_dstrong_$v hpc "$STEPS_FS" $dd/test.h5 "8 16 32 64" "$bl" "${RES[@]}" "${SMALL[@]}" train.H=16 train.rollout_blocks=4 train.T_max=96 loss.w_edge=1 model.use_S=$([ $v = S ] && echo true || echo false) data.train=$dd/train.h5 data.val=$dd/val.h5 data.test=$dd/test.h5
       reeval n10_diss_$v n10_diss_${v}_on_strong $dd/test.h5 "8 16 32 64" ""
-      EVX=() ;;
+      EVX=(); [ -f runs/n10_dstrong_$v/last.pt ] && reeval n10_dstrong_$v n10_dstrong_${v}_oneshot $dd/test.h5 "8 16 32 64" "" ;;
     DS|DN)
       [ -f datasets/n10diss/test.h5 ] || { fail "$s needs the data of DD"; continue; }
       [ $s = DS ] && v=S || v=noS
